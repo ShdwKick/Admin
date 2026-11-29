@@ -816,6 +816,16 @@
    *  обратной связи», Puzzle server.js /internal/feedback) — только
    *  просмотр, без approve/reject: это не очередь модерации, ответ автору
    *  идёт вне сервиса (contact — то, что человек сам оставил для связи). */
+  /* Оценка из виджета опроса (см. Puzzle
+     docs/superpowers/specs/2026-11-28-feedback-widget-design.md): 1/2/3.
+     Значения зафиксированы сервером Puzzle, менять их нельзя — в БД уже
+     лежат числа. */
+  const FEEDBACK_RATING = {
+    1: { face: "🙁", label: "не понравилось" },
+    2: { face: "😐", label: "так себе" },
+    3: { face: "🙂", label: "понравилось" },
+  };
+
   async function loadFeedback(id) {
     const el = document.getElementById("feedbackList");
     try {
@@ -824,15 +834,29 @@
       if (!items.length) { el.innerHTML = `<div class="bh-empty">Пока пусто</div>`; return; }
       const rows = items.map(f => `
         <tr>
-          <td>${escapeHtml(f.message)}</td>
+          <td>${f.rating ? `<span title="${escapeHtml(FEEDBACK_RATING[f.rating].label)}">${FEEDBACK_RATING[f.rating].face}</span>` : "—"}</td>
+          <td>${escapeHtml(f.message) || "<i>без текста</i>"}</td>
+          <td>${f.source === "widget" ? "виджет" : "форма"}</td>
           <td>${f.contact ? escapeHtml(f.contact) : "—"}</td>
           <td>${f.username ? escapeHtml(f.username) : (f.userId ? `<code>${escapeHtml(f.userId)}</code>` : "Гость")}</td>
           <td>${f.pageUrl ? `<code>${escapeHtml(f.pageUrl)}</code>` : "—"}</td>
           <td>${new Date(f.createdAt).toLocaleString("ru-RU")}</td>
         </tr>`).join("");
-      el.innerHTML = `
-        <div class="bh-table-wrap"><table class="bh-table">
-          <thead><tr><th>Сообщение</th><th>Контакт</th><th>От кого</th><th>Страница</th><th>Когда</th></tr></thead>
+      // Сводка настроения над таблицей. Считаем по непустой оценке, а не по
+      // source === "widget": оценка есть только у виджета, и если она
+      // когда-нибудь появится ещё где-то, прятать её от владельца хуже,
+      // чем показать. Одна строка — один ответ: текст виджета дописывается
+      // PATCH-ем в ту же строку (см. Puzzle server.js), второй записи не
+      // возникает, и сводка не кренится.
+      const rated = items.filter(f => f.rating);
+      const summary = rated.length
+        ? `<div class="bh-feedback-summary">${[1, 2, 3].map(v =>
+            `${FEEDBACK_RATING[v].face} ${rated.filter(f => f.rating === v).length}`).join(" · ")}
+           <span class="bh-muted">из ${rated.length} оценок</span></div>`
+        : "";
+      el.innerHTML = summary + `
+        <div class="bh-table-wrap"><table class="bh-table bh-table-feedback">
+          <thead><tr><th>Оценка</th><th>Сообщение</th><th>Откуда</th><th>Контакт</th><th>От кого</th><th>Страница</th><th>Когда</th></tr></thead>
           <tbody>${rows}</tbody>
         </table></div>`;
     } catch (e) {
@@ -2292,6 +2316,25 @@
       модерации» — фото, просто загруженные в комнату и никогда не
       публиковавшиеся, теперь отдельная очередь, wireRoomUploadQueue выше).
       Одобрить/Отклонить — только для pending. Удалить/забанить — всегда. */
+  /** Раздел библиотеки, в который просится заявка (categoryName/
+      categoryStatus из /internal/moderation/photos). Категорию выбирает
+      автор при отправке, и для модератора это половина решения: «пускать
+      ли вообще» и «туда ли» — разные вопросы, а видно раньше было только
+      первое.
+
+      status === "pending" значит автор не выбрал из готовых, а предложил
+      СВОЮ — она уже заведена и ждёт отдельного одобрения в «Категориях».
+      Поэтому бейдж: одобрив такое фото, модератор получает в придачу
+      непроверенное название раздела, и знать об этом надо до клика, а не
+      после. Пусто — у заявки нет категории вовсе (старые записи). */
+  function proposedCategoryHtml(photo) {
+    if (!photo.categoryName) return "—";
+    const name = escapeHtml(photo.categoryName);
+    return photo.categoryStatus === "pending"
+      ? `${name} <span class="bh-badge pending">новая</span>`
+      : name;
+  }
+
   async function wireModerationQueue(id, baseUrl) {
     const el = document.getElementById("moderationQueue");
 
@@ -2307,11 +2350,12 @@
       if (!rows.length) { el.innerHTML = `<div class="bh-empty">Пока никто ничего не загружал</div>`; return; }
       el.innerHTML = `
         <div class="bh-table-wrap"><table class="bh-table">
-          <thead><tr><th></th><th>Название</th><th>Загрузил</th><th>Комната</th><th>Статус</th><th>Загружено</th><th></th></tr></thead>
+          <thead><tr><th></th><th>Название</th><th>Категория</th><th>Загрузил</th><th>Комната</th><th>Статус</th><th>Загружено</th><th></th></tr></thead>
           <tbody>${rows.map(p => `
             <tr data-id="${escapeHtml(p.id)}" data-owner="${escapeHtml(p.ownerUserId || "")}" data-device="${escapeHtml(p.uploadDevice || "")}">
               <td><img class="bh-modal-thumb" src="${escapeHtml(baseUrl + p.imageUrl)}" alt="" style="width:64px;height:48px;object-fit:cover;border-radius:4px;display:block"></td>
               <td>${escapeHtml(p.title)}</td>
+              <td>${proposedCategoryHtml(p)}</td>
               <td><code>${escapeHtml(p.ownerUserId || "—")}</code></td>
               <td>${escapeHtml(p.roomTitle || "—")}</td>
               <td>${MODERATION_STATUS_LABEL[p.moderationStatus] || '<span class="bh-badge">—</span>'}${p.moderationReason ? `<div class="bh-empty" style="padding:.2rem 0">${escapeHtml(p.moderationReason)}</div>` : ""}</td>
@@ -2345,6 +2389,7 @@
             ["Загрузил", uploaderFieldHtml(photo.ownerUserId, usersMap)],
             ["Устройство", `<code>${escapeHtml(photo.uploadDevice || "—")}</code>`],
             ["Комната", escapeHtml(photo.roomTitle || "—")],
+            ["Просится в категорию", proposedCategoryHtml(photo)],
             ["Согласие при загрузке", photo.consentAt ? escapeHtml(new Date(photo.consentAt).toLocaleString("ru-RU")) : "не получено"],
             ["Статус публикации", MODERATION_STATUS_LABEL[photo.moderationStatus] || '<span class="bh-badge">—</span>'],
             ...(photo.moderationReason ? [["Причина", escapeHtml(photo.moderationReason)]] : []),

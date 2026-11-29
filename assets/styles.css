@@ -294,6 +294,24 @@ table.bh-table tr.bh-giga-preview td{ background:color-mix(in srgb, var(--warn) 
 .bh-logline.error .lvl{ color:var(--danger); }
 .bh-logline .msg{ flex:1; word-break:break-word; }
 
+/* Сводка настроения над таблицей обратной связи (см. loadFeedback):
+   «🙁 3 · 😐 7 · 🙂 12». Крупнее таблицы и отдельной плашкой — это то
+   единственное число, ради которого владелец сюда заходит; тонуть ему в
+   шапке таблицы незачем. */
+.bh-feedback-summary{
+  display:flex; align-items:baseline; gap:.7rem; flex-wrap:wrap;
+  margin-bottom:.9rem; padding:.6rem .8rem;
+  border:1px solid var(--card-border); border-radius:.5rem; background:var(--card-bg);
+  font-size:1.1rem; font-variant-numeric:tabular-nums;
+}
+.bh-muted{ color:var(--ink-dim); font-size:.85rem; }
+/* Сообщение — то, ради чего таблицу открывают; остальные колонки короткие
+   и фиксированной ширины, иначе авто-раскладка делила место поровну и
+   текст отзыва складывался в узкий столбик по два слова в строку. */
+table.bh-table-feedback td:nth-child(2){ width:35%; min-width:12rem; }
+table.bh-table-feedback td:first-child{ font-size:1.15rem; text-align:center; }
+table.bh-table-feedback th:first-child{ text-align:center; }
+
 .bh-empty{ color:var(--ink-dim); font-size:.9rem; padding:2rem 0; text-align:center; }
 /* .error — реальный сбой запроса (пойманный catch с e.message), а не «тут
    правда пусто»/«загрузка»/«не поддерживается». Раньше выглядели одинаково
