@@ -2316,6 +2316,25 @@
       модерации» — фото, просто загруженные в комнату и никогда не
       публиковавшиеся, теперь отдельная очередь, wireRoomUploadQueue выше).
       Одобрить/Отклонить — только для pending. Удалить/забанить — всегда. */
+  /** Раздел библиотеки, в который просится заявка (categoryName/
+      categoryStatus из /internal/moderation/photos). Категорию выбирает
+      автор при отправке, и для модератора это половина решения: «пускать
+      ли вообще» и «туда ли» — разные вопросы, а видно раньше было только
+      первое.
+
+      status === "pending" значит автор не выбрал из готовых, а предложил
+      СВОЮ — она уже заведена и ждёт отдельного одобрения в «Категориях».
+      Поэтому бейдж: одобрив такое фото, модератор получает в придачу
+      непроверенное название раздела, и знать об этом надо до клика, а не
+      после. Пусто — у заявки нет категории вовсе (старые записи). */
+  function proposedCategoryHtml(photo) {
+    if (!photo.categoryName) return "—";
+    const name = escapeHtml(photo.categoryName);
+    return photo.categoryStatus === "pending"
+      ? `${name} <span class="bh-badge pending">новая</span>`
+      : name;
+  }
+
   async function wireModerationQueue(id, baseUrl) {
     const el = document.getElementById("moderationQueue");
 
@@ -2331,11 +2350,12 @@
       if (!rows.length) { el.innerHTML = `<div class="bh-empty">Пока никто ничего не загружал</div>`; return; }
       el.innerHTML = `
         <div class="bh-table-wrap"><table class="bh-table">
-          <thead><tr><th></th><th>Название</th><th>Загрузил</th><th>Комната</th><th>Статус</th><th>Загружено</th><th></th></tr></thead>
+          <thead><tr><th></th><th>Название</th><th>Категория</th><th>Загрузил</th><th>Комната</th><th>Статус</th><th>Загружено</th><th></th></tr></thead>
           <tbody>${rows.map(p => `
             <tr data-id="${escapeHtml(p.id)}" data-owner="${escapeHtml(p.ownerUserId || "")}" data-device="${escapeHtml(p.uploadDevice || "")}">
               <td><img class="bh-modal-thumb" src="${escapeHtml(baseUrl + p.imageUrl)}" alt="" style="width:64px;height:48px;object-fit:cover;border-radius:4px;display:block"></td>
               <td>${escapeHtml(p.title)}</td>
+              <td>${proposedCategoryHtml(p)}</td>
               <td><code>${escapeHtml(p.ownerUserId || "—")}</code></td>
               <td>${escapeHtml(p.roomTitle || "—")}</td>
               <td>${MODERATION_STATUS_LABEL[p.moderationStatus] || '<span class="bh-badge">—</span>'}${p.moderationReason ? `<div class="bh-empty" style="padding:.2rem 0">${escapeHtml(p.moderationReason)}</div>` : ""}</td>
@@ -2369,6 +2389,7 @@
             ["Загрузил", uploaderFieldHtml(photo.ownerUserId, usersMap)],
             ["Устройство", `<code>${escapeHtml(photo.uploadDevice || "—")}</code>`],
             ["Комната", escapeHtml(photo.roomTitle || "—")],
+            ["Просится в категорию", proposedCategoryHtml(photo)],
             ["Согласие при загрузке", photo.consentAt ? escapeHtml(new Date(photo.consentAt).toLocaleString("ru-RU")) : "не получено"],
             ["Статус публикации", MODERATION_STATUS_LABEL[photo.moderationStatus] || '<span class="bh-badge">—</span>'],
             ...(photo.moderationReason ? [["Причина", escapeHtml(photo.moderationReason)]] : []),
