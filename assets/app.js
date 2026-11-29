@@ -816,6 +816,16 @@
    *  обратной связи», Puzzle server.js /internal/feedback) — только
    *  просмотр, без approve/reject: это не очередь модерации, ответ автору
    *  идёт вне сервиса (contact — то, что человек сам оставил для связи). */
+  /* Оценка из виджета опроса (см. Puzzle
+     docs/superpowers/specs/2026-11-28-feedback-widget-design.md): 1/2/3.
+     Значения зафиксированы сервером Puzzle, менять их нельзя — в БД уже
+     лежат числа. */
+  const FEEDBACK_RATING = {
+    1: { face: "🙁", label: "не понравилось" },
+    2: { face: "😐", label: "так себе" },
+    3: { face: "🙂", label: "понравилось" },
+  };
+
   async function loadFeedback(id) {
     const el = document.getElementById("feedbackList");
     try {
@@ -824,15 +834,29 @@
       if (!items.length) { el.innerHTML = `<div class="bh-empty">Пока пусто</div>`; return; }
       const rows = items.map(f => `
         <tr>
-          <td>${escapeHtml(f.message)}</td>
+          <td>${f.rating ? `<span title="${escapeHtml(FEEDBACK_RATING[f.rating].label)}">${FEEDBACK_RATING[f.rating].face}</span>` : "—"}</td>
+          <td>${escapeHtml(f.message) || "<i>без текста</i>"}</td>
+          <td>${f.source === "widget" ? "виджет" : "форма"}</td>
           <td>${f.contact ? escapeHtml(f.contact) : "—"}</td>
           <td>${f.username ? escapeHtml(f.username) : (f.userId ? `<code>${escapeHtml(f.userId)}</code>` : "Гость")}</td>
           <td>${f.pageUrl ? `<code>${escapeHtml(f.pageUrl)}</code>` : "—"}</td>
           <td>${new Date(f.createdAt).toLocaleString("ru-RU")}</td>
         </tr>`).join("");
-      el.innerHTML = `
-        <div class="bh-table-wrap"><table class="bh-table">
-          <thead><tr><th>Сообщение</th><th>Контакт</th><th>От кого</th><th>Страница</th><th>Когда</th></tr></thead>
+      // Сводка настроения над таблицей. Считаем по непустой оценке, а не по
+      // source === "widget": оценка есть только у виджета, и если она
+      // когда-нибудь появится ещё где-то, прятать её от владельца хуже,
+      // чем показать. Одна строка — один ответ: текст виджета дописывается
+      // PATCH-ем в ту же строку (см. Puzzle server.js), второй записи не
+      // возникает, и сводка не кренится.
+      const rated = items.filter(f => f.rating);
+      const summary = rated.length
+        ? `<div class="bh-feedback-summary">${[1, 2, 3].map(v =>
+            `${FEEDBACK_RATING[v].face} ${rated.filter(f => f.rating === v).length}`).join(" · ")}
+           <span class="bh-muted">из ${rated.length} оценок</span></div>`
+        : "";
+      el.innerHTML = summary + `
+        <div class="bh-table-wrap"><table class="bh-table bh-table-feedback">
+          <thead><tr><th>Оценка</th><th>Сообщение</th><th>Откуда</th><th>Контакт</th><th>От кого</th><th>Страница</th><th>Когда</th></tr></thead>
           <tbody>${rows}</tbody>
         </table></div>`;
     } catch (e) {
