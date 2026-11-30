@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "dev": "vite",
-    "build": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true vite build"
+    "build": "vite build"
   },
   "dependencies": {
     "react": "19.3.1",

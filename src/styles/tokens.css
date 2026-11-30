@@ -2,17 +2,22 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Токены админки. Остальное (фон, знак, локап) — assets/brand.css.
+/* Токены админки. brand.css держит семейные значения шести переменных
+   палитры (flame/night/dawn) на :root, а Vite вставляет свой бандл ВЫШЕ его
+   ссылки, поэтому на порядок полагаться нельзя: эти шесть объявлены под
+   :root:root (специфичность выше). Остальное — на обычном :root;
+   фон, знак, локап — assets/brand.css.
    Тёмная тема — по умолчанию; светлая — :root[data-theme="light"] (выбор
    хранится в localStorage) и, пока выбор не сделан, prefers-color-scheme. */
-:root {
+:root:root {
   --flame-base: #581c87;
   --flame-tip: #c77dff;
   --night-1: #0d0a16;
   --night-2: #241a3a;
   --dawn-1: #faf5ff;
   --dawn-2: #ecd9ff;
-
+}
+:root {
   /* Цвета сервисов */
   --svc-auth: #ffa62b;
   --svc-finance: #ffd447;
