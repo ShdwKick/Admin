@@ -13,5 +13,10 @@ export default defineConfig({
     // репозитория (serveStatic), хешированные бандлы там не нашлись бы.
     assetsDir: "static",
   },
-  server: { port: 5173 },
+  server: {
+    port: 5173,
+    // В dev фронт идёт с :5173, а API живёт в server.js — без прокси /api/*
+    // до него не доходит.
+    proxy: { "/api": "http://127.0.0.1:8793" },
+  },
 });

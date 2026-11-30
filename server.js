@@ -196,6 +196,12 @@ const server = http.createServer(async (req, res) => {
 
     if (method === "GET") {
       if (p !== "/" && (serveStatic(res, p) || serveBundle(res, p))) return;
+      // Промах по /static/* — это устаревший или несуществующий бандл, а не
+      // страница SPA: 404, иначе браузер получит index.html и пожалуется на MIME.
+      if (p.startsWith("/static/")) {
+        res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+        return res.end("Not found");
+      }
       return serveApp(res); // SPA — маршрутизация на фронте
     }
     res.writeHead(405); res.end();
