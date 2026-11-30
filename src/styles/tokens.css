@@ -32,6 +32,12 @@
   --ok: #7ddf3c;
   --warn: #ffd447;
   --danger: #ff5c72;
+  /* Опасное на карточке: текст/значок, заливка кнопки и текст на заливке.
+     Светлый #ff5c72 на тёмной карточке читается, а на белой даёт ~3:1 — в
+     светлой теме те же роли получают более тёмный красный. */
+  --danger-text: #ff8a9b;
+  --danger-solid: #ff5c72;
+  --on-danger: #1d0a12;
   /* Цвет ТЕКСТА акцента: flame-tip на белой карточке даёт ~2:1, поэтому
      в светлой теме подменяем на flame-base. */
   --accent-text: var(--flame-tip);
@@ -45,6 +51,9 @@
   --card-border: color-mix(in srgb, var(--flame-base) 16%, transparent);
   --accent-text: var(--flame-base);
   --group-bg: color-mix(in srgb, var(--flame-base) 7%, transparent);
+  --danger-text: #b4142f;
+  --danger-solid: #c4132f;
+  --on-danger: #ffffff;
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
@@ -54,6 +63,9 @@
     --card-border: color-mix(in srgb, var(--flame-base) 16%, transparent);
     --accent-text: var(--flame-base);
     --group-bg: color-mix(in srgb, var(--flame-base) 7%, transparent);
+    --danger-text: #b4142f;
+    --danger-solid: #c4132f;
+    --on-danger: #ffffff;
   }
 }
 

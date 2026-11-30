@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
-import { AuthRequiredError } from "./api";
+import { AuthRequiredError, errorMessage } from "./api";
 import { login } from "./auth";
+import { toast } from "./toast";
 
 interface PollOptions {
   /** Первый вызов сразу при монтировании. false — первый раз через intervalMs
@@ -14,53 +15,85 @@ interface PollOptions {
  * Стоит, пока экран смонтирован и вкладка видна; со скрытой вкладки опрос
  * снимается, а при возврате делает вызов сразу и идёт дальше.
  *
- * Возвращает refresh() — обновление по требованию (кнопка «Обновить»). Оно идёт
- * через ту же защиту от наслоения, что и тик: пока предыдущий вызов fn не
- * кончился, новый не стартует, а refresh() ждёт уже летящий. Не звать fn
- * напрямую — наслоение защита не поймает.
+ * ── Контракт фоновых ошибок (для всех экранов; решено один раз здесь) ──
  *
- * AuthRequiredError здесь глотается: токены кончились, показывать ошибку
- * незачем — молча уходим на повторный вход (текущий экран запоминается и
- * восстанавливается после возврата). Остальные ошибки fn обрабатывает сама;
- * что вылетело наружу — в консоль, таймер при этом не останавливается.
+ * Кто показывает, что фоновое обновление не удалось: usePoll, и только он.
+ * Экран отдельно ничего не ловит и не тостит ради «фонового» сбоя.
+ *
+ *  1. fn бросает — значит обновление не удалось. usePoll пишет в консоль и
+ *     показывает тост «Не удалось обновить данные: …». Таймер идёт дальше, на
+ *     экране остаются прошлые данные.
+ *  2. Подряд идущие сбои тостят один раз: серия начинается с первого сбоя и
+ *     кончается первым успехом. Иначе при упавшем сервисе раз в N секунд
+ *     всплывал бы один и тот же тост.
+ *  3. Ошибку, которую экран рисует сам (например, EmptyState kind="error"
+ *     вместо ещё не загруженного списка), fn ловит у себя и НЕ пробрасывает —
+ *     иначе пользователь получит и плашку, и тост.
+ *  4. AuthRequiredError тоста не даёт никогда: токены кончились, usePoll молча
+ *     останавливается и уходит в login() (экран запоминается и восстанавливается
+ *     после возврата). ForbiddenError, если fn её не поймала, — обычный сбой
+ *     с текстом «нет доступа»; гейт «нет доступа» по ней показывает только Shell.
+ *
+ * refresh() — «Обновить» по требованию. Он НИКОГДА не отклоняется: резолвится
+ * true, если fn отработала, и false, если упала (или нужен вход). Тост о сбое
+ * уже показан самим usePoll — и для ручного вызова всегда, даже если сбой не
+ * первый в серии: человек нажал и ждёт ответа. Кнопке остаётся только то, что
+ * ей нужно самой (снять спиннер, оставить подсказку), без своего try/catch и
+ * своего тоста.
+ *
+ * refresh() идёт через ту же защиту от наслоения, что и тик: пока предыдущий
+ * вызов fn не кончился, новый не стартует, а refresh() ждёт уже летящий. Не
+ * звать fn напрямую — наслоение защита не поймает.
  */
 export function usePoll(
   fn: () => Promise<void> | void,
   intervalMs: number,
   { immediate = true }: PollOptions = {},
-): () => Promise<void> {
+): () => Promise<boolean> {
   const fnRef = useRef(fn);
   fnRef.current = fn;
-  const tickRef = useRef<() => Promise<void>>(async () => {});
+  const tickRef = useRef<(manual: boolean) => Promise<boolean>>(async () => false);
 
   useEffect(() => {
     let timer: ReturnType<typeof setInterval> | undefined;
-    let inflight: Promise<void> | null = null;
+    let inflight: Promise<boolean> | null = null;
     let stopped = false;
+    let failing = false; // идёт серия сбоев: тост уже показан
+    let manualJoined = false; // к летящему вызову присоединилась кнопка
 
-    const run = async () => {
+    const run = async (): Promise<boolean> => {
       try {
         await fnRef.current();
+        failing = false;
+        return true;
       } catch (e) {
         if (e instanceof AuthRequiredError) {
           stopped = true;
           stop();
           void login();
-        } else {
-          console.error("poll:", e);
+          return false;
         }
+        console.error("poll:", e);
+        if (!failing || manualJoined) toast("error", `Не удалось обновить данные: ${errorMessage(e)}`);
+        failing = true;
+        return false;
       }
     };
-    const tick = (): Promise<void> => {
-      if (stopped) return Promise.resolve();
-      inflight ??= run().finally(() => { inflight = null; });
+    const tick = (manual: boolean): Promise<boolean> => {
+      if (stopped) return Promise.resolve(false);
+      if (inflight) {
+        if (manual) manualJoined = true;
+        return inflight;
+      }
+      manualJoined = manual;
+      inflight = run().finally(() => { inflight = null; manualJoined = false; });
       return inflight;
     };
     tickRef.current = tick;
 
     const start = () => {
       stop();
-      timer = setInterval(() => void tick(), intervalMs);
+      timer = setInterval(() => void tick(false), intervalMs);
     };
     function stop() {
       if (timer !== undefined) clearInterval(timer);
@@ -70,23 +103,23 @@ export function usePoll(
       if (document.hidden) {
         stop();
       } else if (!stopped) {
-        void tick();
+        void tick(false);
         start();
       }
     };
 
     document.addEventListener("visibilitychange", onVisibility);
     if (!document.hidden) {
-      if (immediate) void tick();
+      if (immediate) void tick(false);
       start();
     }
     return () => {
       stopped = true;
       stop();
-      tickRef.current = async () => {};
+      tickRef.current = async () => false;
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [intervalMs, immediate]);
 
-  return useCallback(() => tickRef.current(), []);
+  return useCallback(() => tickRef.current(true), []);
 }

@@ -48,3 +48,15 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   }
   return (res.status === 204 ? null : await res.json()) as T;
 }
+
+/**
+ * Человеческий текст ошибки для тоста или строки состояния. fetch при обрыве
+ * связи бросает TypeError с английским «Failed to fetch» — пользователю он
+ * ничего не говорит.
+ */
+export function errorMessage(e: unknown): string {
+  if (e instanceof ForbiddenError) return "нет доступа";
+  if (e instanceof AuthRequiredError) return "нужно войти заново";
+  if (e instanceof TypeError) return "нет связи с сервером";
+  return e instanceof Error ? e.message : String(e);
+}

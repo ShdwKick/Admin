@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import animate from "tailwindcss-animate";
 
 // Цвета не хранятся здесь — только ссылки на CSS-переменные из
 // src/styles/tokens.css, чтобы тема переключалась одним data-theme.
@@ -23,6 +24,11 @@ export default {
         ok: "var(--ok)",
         warn: "var(--warn)",
         danger: "var(--danger)",
+        // Текст и значки опасного на карточке / сплошная заливка кнопки и текст на ней
+        // (подбираются под каждую тему, см. tokens.css).
+        "danger-text": "var(--danger-text)",
+        "danger-solid": "var(--danger-solid)",
+        "on-danger": "var(--on-danger)",
         service: {
           auth: "var(--svc-auth)",
           finance: "var(--svc-finance)",
@@ -33,4 +39,5 @@ export default {
       },
     },
   },
+  plugins: [animate],
 } satisfies Config;
