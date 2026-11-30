@@ -22,6 +22,7 @@ WORKDIR /app
 # цифры «сейчас» (Обзор/детали сервиса) по-прежнему не хранятся — дёргаются
 # из /internal/* остальных сервисов на лету.
 COPY server.js auth-client.js mailer.js ./
+COPY server/ ./server/
 COPY assets/ ./assets/
 COPY --from=build /app/dist/ ./dist/
 
@@ -29,11 +30,12 @@ RUN set -e; \
     for f in server.js auth-client.js mailer.js dist/index.html; do \
       test -f "$f" || { echo "В образе нет $f — проверьте COPY в Dockerfile"; exit 1; }; \
     done; \
-    node --check server.js && node --check auth-client.js && node --check mailer.js
+    node --check server.js && node --check auth-client.js && node --check mailer.js; \
+    for f in server/*.js server/routes/*.js; do node --check "$f" || exit 1; done
 
 # Страховка от забытого COPY: node --check не ловит отсутствующий файл, и без
 # этого образ собрался бы зелёным, а упал уже при старте контейнера. Обходим
-# *.js в /app (и server/, когда он появится), берём локальные require("./…")
+# *.js в /app и server/, берём локальные require("./…")
 # и проверяем, что каждый резолвится от своего файла — без исполнения кода.
 # Заодно: без assets/brand.css сервер на промах по /assets/* отдаёт HTML, а
 # не 404, и страница молча теряет фирменный слой; пустой dist/static — то же

@@ -1,0 +1,150 @@
+"use strict";
+/** Библиотека фильмов: скан, карточка, очередь деталей, ключи poiskkino, подборки, импорт по параметрам. */
+const { json, readJsonBody } = require("../http");
+
+/** @returns {Promise<boolean>} true, если маршрут обработан (json() возвращает true). */
+async function handle(req, res, ctx) {
+  const { path: p, method, admin, services, callService, logSelf } = ctx;
+
+  // Расширение библиотеки диапазоном kinopoisk_id (сейчас реализовано
+  // только у Movies, см. её server.js /internal/library/scan) — тот же
+  // принцип, что у /rooms выше: не все сервисы это умеют, тогда просто
+  // 404 от сервиса уходит наверх как upstream-ошибка, фронт прячет блок.
+  const scanMatch = p.match(/^\/api\/services\/([\w-]+)\/library\/scan$/);
+  if (scanMatch && (method === "GET" || method === "POST")) {
+    const service = services.find(s => s.id === scanMatch[1]);
+    if (!service) return json(res, 404, { error: "unknown_service" });
+    try {
+      if (method === "GET") return json(res, 200, await callService(service, "/internal/library/scan"));
+      const body = await readJsonBody(req);
+      const data = await callService(service, "/internal/library/scan", { method: "POST", body });
+      logSelf("info", "Admin-действие: запуск скана библиотеки", { service: service.id, by: admin.username, from: body.from, to: body.to });
+      return json(res, 200, data);
+    } catch (e) {
+      return json(res, 502, { error: "upstream", message: e.message });
+    }
+  }
+  const scanStopMatch = p.match(/^\/api\/services\/([\w-]+)\/library\/scan\/stop$/);
+  if (scanStopMatch && method === "POST") {
+    const service = services.find(s => s.id === scanStopMatch[1]);
+    if (!service) return json(res, 404, { error: "unknown_service" });
+    try {
+      const data = await callService(service, "/internal/library/scan/stop", { method: "POST" });
+      logSelf("info", "Admin-действие: остановка скана библиотеки", { service: service.id, by: admin.username });
+      return json(res, 200, data);
+    } catch (e) {
+      return json(res, 502, { error: "upstream", message: e.message });
+    }
+  }
+
+  // Карточка фильма + удаление из библиотеки (сейчас реализовано только
+  // у Movies, см. её server.js /internal/movies/:id) — тот же принцип,
+  // что у library/scan выше: не все сервисы это умеют, 404 от сервиса
+  // уходит наверх как upstream-ошибка. GET — посмотреть, что удаляем
+  // (название + счётчики использования), DELETE — сама отдача может
+  // прийти 409 «используется», это не баг прокси — см. callService,
+  // причина долетает в e.message.
+  const movieMatch = p.match(/^\/api\/services\/([\w-]+)\/movies\/(\d+)$/);
+  if (movieMatch && (method === "GET" || method === "DELETE")) {
+    const service = services.find(s => s.id === movieMatch[1]);
+    if (!service) return json(res, 404, { error: "unknown_service" });
+    const kpId = movieMatch[2];
+    try {
+      const data = await callService(service, `/internal/movies/${kpId}`, { method });
+      if (method === "DELETE") logSelf("info", "Admin-действие: удаление фильма из библиотеки", { service: service.id, by: admin.username, kinopoiskId: kpId });
+      return json(res, 200, data);
+    } catch (e) {
+      return json(res, 502, { error: "upstream", message: e.message });
+    }
+  }
+
+  // Очередь докачки деталей фильмов от импорта из расширения (см.
+  // Movies server.js /internal/movies/detail-queue) — только видимость,
+  // управлять тут нечем, очередь дренится сама по тику.
+  const detailQueueMatch = p.match(/^\/api\/services\/([\w-]+)\/movies\/detail-queue$/);
+  if (detailQueueMatch && method === "GET") {
+    const service = services.find(s => s.id === detailQueueMatch[1]);
+    if (!service) return json(res, 404, { error: "unknown_service" });
+    try {
+      return json(res, 200, await callService(service, "/internal/movies/detail-queue"));
+    } catch (e) {
+      return json(res, 502, { error: "upstream", message: e.message });
+    }
+  }
+
+  // Расход квоты по ключам poiskkino.dev (см. Movies server.js
+  // /internal/poiskkino/keys) — несколько ключей через запятую,
+  // автопереключение при исчерпании одного.
+  const poiskkinoKeysMatch = p.match(/^\/api\/services\/([\w-]+)\/poiskkino\/keys$/);
+  if (poiskkinoKeysMatch && method === "GET") {
+    const service = services.find(s => s.id === poiskkinoKeysMatch[1]);
+    if (!service) return json(res, 404, { error: "unknown_service" });
+    try {
+      return json(res, 200, await callService(service, "/internal/poiskkino/keys"));
+    } catch (e) {
+      return json(res, 502, { error: "upstream", message: e.message });
+    }
+  }
+
+  // Подборки (см. Movies server.js /internal/collections*) — импорт с
+  // Кинопоиска целиком, список уже заведённых, удаление.
+  const collectionsMatch = p.match(/^\/api\/services\/([\w-]+)\/collections$/);
+  if (collectionsMatch && method === "GET") {
+    const service = services.find(s => s.id === collectionsMatch[1]);
+    if (!service) return json(res, 404, { error: "unknown_service" });
+    try {
+      return json(res, 200, await callService(service, "/internal/collections"));
+    } catch (e) {
+      return json(res, 502, { error: "upstream", message: e.message });
+    }
+  }
+  const collectionsImportMatch = p.match(/^\/api\/services\/([\w-]+)\/collections\/import$/);
+  if (collectionsImportMatch && method === "POST") {
+    const service = services.find(s => s.id === collectionsImportMatch[1]);
+    if (!service) return json(res, 404, { error: "unknown_service" });
+    try {
+      const body = await readJsonBody(req);
+      // Собирает всю подборку синхронно (постранично, но недорого — до
+      // 250 фильмов за вызов) — таймаут дефолтных 5с у callService мал
+      // для этого конкретного вызова, поднимаем отдельно.
+      const data = await callService(service, "/internal/collections/import", { method: "POST", body, timeout: 20000 });
+      logSelf("info", "Admin-действие: импорт подборки", { service: service.id, by: admin.username, slug: body.slug });
+      return json(res, 200, data);
+    } catch (e) {
+      return json(res, 502, { error: "upstream", message: e.message });
+    }
+  }
+  const collectionDeleteMatch = p.match(/^\/api\/services\/([\w-]+)\/collections\/([\w-]+)$/);
+  if (collectionDeleteMatch && method === "DELETE") {
+    const service = services.find(s => s.id === collectionDeleteMatch[1]);
+    if (!service) return json(res, 404, { error: "unknown_service" });
+    try {
+      const data = await callService(service, `/internal/collections/${encodeURIComponent(collectionDeleteMatch[2])}`, { method: "DELETE" });
+      logSelf("info", "Admin-действие: удаление подборки", { service: service.id, by: admin.username, collectionId: collectionDeleteMatch[2] });
+      return json(res, 200, data);
+    } catch (e) {
+      return json(res, 502, { error: "upstream", message: e.message });
+    }
+  }
+  // Импорт по параметрам (год/рейтинг/голоса), не по диапазону
+  // kinopoisk_id — см. Movies/server.js importMoviesByFilter про то,
+  // почему диапазон id для этого не годится. Тот же повышенный таймаут,
+  // что и у импорта подборки — тоже синхронно собирает список постранично.
+  const importByFilterMatch = p.match(/^\/api\/services\/([\w-]+)\/movies\/import-by-filter$/);
+  if (importByFilterMatch && method === "POST") {
+    const service = services.find(s => s.id === importByFilterMatch[1]);
+    if (!service) return json(res, 404, { error: "unknown_service" });
+    try {
+      const body = await readJsonBody(req);
+      const data = await callService(service, "/internal/movies/import-by-filter", { method: "POST", body, timeout: 20000 });
+      logSelf("info", "Admin-действие: импорт фильмов по параметрам", { service: service.id, by: admin.username, ...body });
+      return json(res, 200, data);
+    } catch (e) {
+      return json(res, 502, { error: "upstream", message: e.message });
+    }
+  }
+
+  return false;
+}
+
+module.exports = { handle };
