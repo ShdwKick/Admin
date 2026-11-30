@@ -1,0 +1,40 @@
+import { getAuth } from "./auth";
+
+/** 403: токен в порядке, но в нём нет claim admin (или его сняли). Показываем «нет доступа». */
+export class ForbiddenError extends Error {
+  constructor() {
+    super("forbidden");
+    this.name = "ForbiddenError";
+  }
+}
+
+/** 401 или кончившиеся токены: нужен новый вход. */
+export class AuthRequiredError extends Error {
+  constructor() {
+    super("auth required");
+    this.name = "AuthRequiredError";
+  }
+}
+
+/**
+ * fetch к /api/* с токеном (auth.fetch сам обновит протухший и повторит один
+ * раз). Ничего не показывает и никуда не уходит: что делать с
+ * ForbiddenError/AuthRequiredError, решает экран (в фоновом опросе — usePoll).
+ */
+export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  let res: Response;
+  try {
+    res = await getAuth().fetch(path, init);
+  } catch (e) {
+    // Класс из auth-client-browser.js не экспортируется — узнаём по имени.
+    if (e instanceof Error && e.name === "AuthRequiredError") throw new AuthRequiredError();
+    throw e;
+  }
+  if (res.status === 401) throw new AuthRequiredError();
+  if (res.status === 403) throw new ForbiddenError();
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.message || `HTTP ${res.status}`);
+  }
+  return (res.status === 204 ? null : await res.json()) as T;
+}

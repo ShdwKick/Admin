@@ -35,6 +35,8 @@
   /* Цвет ТЕКСТА акцента: flame-tip на белой карточке даёт ~2:1, поэтому
      в светлой теме подменяем на flame-base. */
   --accent-text: var(--flame-tip);
+  /* Подложка группы «Сервисы» в меню: в тёмной теме темнее соседней, в светлой — лёгкий сиреневый тон. */
+  --group-bg: rgb(0 0 0 / 0.25);
 }
 :root[data-theme="light"] {
   --ink: #241a3a;
@@ -42,6 +44,7 @@
   --card-bg: #ffffff;
   --card-border: color-mix(in srgb, var(--flame-base) 16%, transparent);
   --accent-text: var(--flame-base);
+  --group-bg: color-mix(in srgb, var(--flame-base) 7%, transparent);
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
@@ -50,12 +53,43 @@
     --card-bg: #ffffff;
     --card-border: color-mix(in srgb, var(--flame-base) 16%, transparent);
     --accent-text: var(--flame-base);
+    --group-bg: color-mix(in srgb, var(--flame-base) 7%, transparent);
   }
 }
 
+html,
+body,
+#app {
+  height: 100%;
+}
 body {
   margin: 0;
   background: transparent;
   color: var(--ink);
   font: 15px/1.5 -apple-system, "Segoe UI", system-ui, sans-serif;
+}
+
+/* Тонкий скроллбар в цвет бренда — дефолтный толстый серо-белый ползунок ОС
+   бросается в глаза сильнее, чем сам факт скролла (меню сервисов, таблицы,
+   модалки). scrollbar-width/-color — Firefox, ::-webkit-scrollbar-* —
+   Chrome/Edge/Safari; вместе покрывают всех. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--flame-tip) 45%, transparent) transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--flame-tip) 45%, transparent);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--flame-tip) 65%, transparent);
 }
