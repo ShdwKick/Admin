@@ -31,7 +31,10 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   }
   let res: Response;
   try {
-    res = await getAuth().fetch(path, init);
+    // Уходит именно проверенный адрес: относительный «api/x» без ведущего «/»
+    // fetch разрешил бы от текущей страницы, а не от корня — «проверяем одно,
+    // шлём другое».
+    res = await getAuth().fetch(target.pathname + target.search, init);
   } catch (e) {
     // Класс из auth-client-browser.js не экспортируется — узнаём по имени.
     if (e instanceof Error && e.name === "AuthRequiredError") throw new AuthRequiredError();
