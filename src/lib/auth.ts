@@ -63,6 +63,16 @@ export function getAuth(): AuthClient {
   return client;
 }
 
+/** Только свой путь: «//host», «/\\host» (в URL со схемой \\ равен /) и «http:…» дали бы открытый редирект. */
+function isOwnPath(to: string | null): to is string {
+  if (!to || !to.startsWith("/") || to.includes("\\")) return false;
+  try {
+    return new URL(to, location.origin).origin === location.origin;
+  } catch {
+    return false;
+  }
+}
+
 let taken: { to: string | null } | null = null;
 
 /**
@@ -77,8 +87,7 @@ export function takeReturnTo(): string | null {
       to = sessionStorage.getItem(RETURN_KEY);
       sessionStorage.removeItem(RETURN_KEY);
     } catch { /* sessionStorage недоступен — вернёмся на корень */ }
-    // Только свой путь: «//host» и «http:…» дали бы открытый редирект.
-    taken = { to: to && to.startsWith("/") && !to.startsWith("//") ? to : null };
+    taken = { to: isOwnPath(to) ? to : null };
   }
   return taken.to;
 }

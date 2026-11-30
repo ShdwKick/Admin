@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { AuthRequiredError } from "./api";
 import { login } from "./auth";
 
@@ -12,8 +12,12 @@ interface PollOptions {
  * Единственное место во всём фронте, где что-то опрашивается по таймеру.
  *
  * Стоит, пока экран смонтирован и вкладка видна; со скрытой вкладки опрос
- * снимается, а при возврате делает вызов сразу и идёт дальше. Вызовы не
- * наслаиваются: пока прошлый не кончился, очередной тик пропускается.
+ * снимается, а при возврате делает вызов сразу и идёт дальше.
+ *
+ * Возвращает refresh() — обновление по требованию (кнопка «Обновить»). Оно идёт
+ * через ту же защиту от наслоения, что и тик: пока предыдущий вызов fn не
+ * кончился, новый не стартует, а refresh() ждёт уже летящий. Не звать fn
+ * напрямую — наслоение защита не поймает.
  *
  * AuthRequiredError здесь глотается: токены кончились, показывать ошибку
  * незачем — молча уходим на повторный вход (текущий экран запоминается и
@@ -24,18 +28,17 @@ export function usePoll(
   fn: () => Promise<void> | void,
   intervalMs: number,
   { immediate = true }: PollOptions = {},
-): void {
+): () => Promise<void> {
   const fnRef = useRef(fn);
   fnRef.current = fn;
+  const tickRef = useRef<() => Promise<void>>(async () => {});
 
   useEffect(() => {
     let timer: ReturnType<typeof setInterval> | undefined;
-    let running = false;
+    let inflight: Promise<void> | null = null;
     let stopped = false;
 
-    const tick = async () => {
-      if (running || stopped) return;
-      running = true;
+    const run = async () => {
       try {
         await fnRef.current();
       } catch (e) {
@@ -46,13 +49,18 @@ export function usePoll(
         } else {
           console.error("poll:", e);
         }
-      } finally {
-        running = false;
       }
     };
+    const tick = (): Promise<void> => {
+      if (stopped) return Promise.resolve();
+      inflight ??= run().finally(() => { inflight = null; });
+      return inflight;
+    };
+    tickRef.current = tick;
+
     const start = () => {
       stop();
-      timer = setInterval(tick, intervalMs);
+      timer = setInterval(() => void tick(), intervalMs);
     };
     function stop() {
       if (timer !== undefined) clearInterval(timer);
@@ -75,7 +83,10 @@ export function usePoll(
     return () => {
       stopped = true;
       stop();
+      tickRef.current = async () => {};
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [intervalMs, immediate]);
+
+  return useCallback(() => tickRef.current(), []);
 }

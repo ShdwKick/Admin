@@ -60,6 +60,7 @@ export function Sidebar({ services }: { services: ServiceSnapshot[] }) {
         className="mt-4 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto border-t border-card-border bg-[var(--group-bg)] px-2 py-3"
       >
         <div className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-dim">Сервисы</div>
+        {services.length === 0 && <div className="px-3 py-1 text-sm text-ink-dim">Пока нет</div>}
         {services.map(s => (
           <NavLink key={s.id} to={`/services/${encodeURIComponent(s.id)}`} className={navClass}>
             {isServiceId(s.id) ? <ServiceMark id={s.id} /> : <span className="h-[1.25em] w-[1.25em] flex-none" />}

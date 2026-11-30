@@ -19,9 +19,21 @@ function resolve(): Theme {
   return stored() ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
 }
 
-/** До первой отрисовки (main.tsx): чтобы тема встала на первом кадре, а не после загрузки. */
+function save(theme: Theme): void {
+  try {
+    localStorage.setItem(KEY, theme);
+  } catch { /* без хранилища тема живёт до перезагрузки */ }
+}
+
+/**
+ * До первой отрисовки (main.tsx): чтобы тема встала на первом кадре, а не после
+ * загрузки. Как и в прежней админке, выбор закрепляется сразу — на первом же
+ * заходе системная тема попадает в localStorage.
+ */
 export function initTheme(): void {
-  document.documentElement.dataset.theme = resolve();
+  const theme = resolve();
+  document.documentElement.dataset.theme = theme;
+  save(theme);
 }
 
 export function useTheme(): [Theme, () => void] {
@@ -31,9 +43,7 @@ export function useTheme(): [Theme, () => void] {
   const toggle = useCallback(() => {
     const next: Theme = theme === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = next;
-    try {
-      localStorage.setItem(KEY, next);
-    } catch { /* без хранилища тема живёт до перезагрузки */ }
+    save(next);
     setTheme(next);
   }, [theme]);
   return [theme, toggle];

@@ -22,6 +22,13 @@ export class AuthRequiredError extends Error {
  * ForbiddenError/AuthRequiredError, решает экран (в фоновом опросе — usePoll).
  */
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  // auth.fetch ставит Authorization: Bearer на любой url. Токен браузера
+  // обязан уходить только в свой /api/*: чужой origin (напр. baseUrl сервиса
+  // из ServiceSnapshot) или чужой путь — ошибка вызывающего, а не запрос.
+  const target = new URL(path, location.origin);
+  if (target.origin !== location.origin || !target.pathname.startsWith("/api/")) {
+    throw new Error(`api(): путь должен быть своим /api/*, получено «${path}»`);
+  }
   let res: Response;
   try {
     res = await getAuth().fetch(path, init);

@@ -18,13 +18,20 @@ export function useOverview(): Overview {
 }
 
 /**
- * Оболочка залогиненного админа: меню слева, экран справа. Список сервисов для
- * меню берёт из /api/overview и обновляет в фоне. Права могли снять посреди
- * сессии — тогда тот же опрос получит 403 и покажет «нет доступа».
+ * Оболочка залогиненного админа: меню слева, экран справа. Права могли снять
+ * посреди сессии — тогда фоновый опрос получит 403 и оболочка заменяется на
+ * «нет доступа». Опрос при этом размонтируется вместе с ней; вернуться можно
+ * только через «Выйти» и новый вход — claim живёт в токене, он всё равно
+ * перевыпускается.
  */
 export function Shell({ initial }: { initial: Overview }) {
-  const [overview, setOverview] = useState(initial);
   const [forbidden, setForbidden] = useState(false);
+  if (forbidden) return <ForbiddenGate />;
+  return <LiveShell initial={initial} onForbidden={() => setForbidden(true)} />;
+}
+
+function LiveShell({ initial, onForbidden }: { initial: Overview; onForbidden: () => void }) {
+  const [overview, setOverview] = useState(initial);
 
   // Первую сводку App уже получил (она же была проверкой claim admin).
   usePoll(
@@ -32,15 +39,13 @@ export function Shell({ initial }: { initial: Overview }) {
       try {
         setOverview(await api<Overview>("/api/overview"));
       } catch (e) {
-        if (e instanceof ForbiddenError) setForbidden(true);
+        if (e instanceof ForbiddenError) onForbidden();
         else throw e;
       }
     },
     REFRESH_MS,
     { immediate: false },
   );
-
-  if (forbidden) return <ForbiddenGate />;
 
   return (
     <OverviewContext.Provider value={overview}>
