@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { DataTable, columnHelper } from "../../components/DataTable";
+import { DataTable, type DataColumn } from "../../components/DataTable";
 import { confirm } from "../../components/ConfirmDialog";
 import { EmptyState } from "../../components/EmptyState";
 import { Badge } from "../../components/ui/badge";
@@ -8,11 +8,11 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Input } from "../../components/ui/input";
 import { GrantDialog } from "./GrantDialog";
 import { ForbiddenGate } from "../Gate";
-import { AuthRequiredError, ForbiddenError, api, errorMessage } from "../../lib/api";
-import { currentUser } from "../../lib/auth";
+import { AuthRequiredError, ForbiddenError, HttpError, api, errorMessage } from "../../lib/api";
+import { currentUser, login } from "../../lib/auth";
 import { usePoll } from "../../lib/poll";
 import { toast } from "../../lib/toast";
-import { DAY, formatDate, formatLastSeen, plural } from "../../lib/format";
+import { DAY, formatDate, formatDateTime, formatLastSeen, plural } from "../../lib/format";
 import { cn } from "../../lib/utils";
 import type { UserRecord } from "../../lib/types";
 
@@ -83,7 +83,7 @@ function describe(u: UserRecord, action: Action) {
           body: "Аккаунт удалится безвозвратно: данные в Auth и привязку к остальным сервисам не восстановить.",
           confirmLabel: "Удалить",
           danger: true,
-          confirmWord: u.username,
+          confirmWord: u.username || u.id,
         },
         request: { method: "DELETE", body: undefined as { on: boolean } | undefined },
         done: (_: { count?: number }) => `Аккаунт ${name} удалён`,
@@ -91,13 +91,21 @@ function describe(u: UserRecord, action: Action) {
   }
 }
 
-const col = columnHelper<UserRecord>();
-
+/**
+ * Как и Shell: 403 (права сняли) заменяет экран на «нет доступа» вместе с его
+ * опросом — PeopleLive размонтируется и опрос умирает. Вернуться можно только
+ * через «Выйти» и новый вход: claim живёт в токене.
+ */
 export default function PeopleScreen() {
+  const [forbidden, setForbidden] = useState(false);
+  if (forbidden) return <ForbiddenGate />;
+  return <PeopleLive onForbidden={() => setForbidden(true)} />;
+}
+
+function PeopleLive({ onForbidden }: { onForbidden: () => void }) {
   const selfId = currentUser()?.id;
   const [users, setUsers] = useState<UserRecord[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [forbidden, setForbidden] = useState(false);
+  const [loadError, setLoadError] = useState<{ status?: number; message: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -114,9 +122,9 @@ export default function PeopleScreen() {
       loaded.current = true;
     } catch (e) {
       if (e instanceof AuthRequiredError) throw e;
-      if (e instanceof ForbiddenError) return setForbidden(true);
+      if (e instanceof ForbiddenError) return onForbidden();
       if (loaded.current) throw e;
-      setLoadError(errorMessage(e));
+      setLoadError({ status: e instanceof HttpError ? e.status : undefined, message: errorMessage(e) });
     }
   }, REFRESH_MS);
 
@@ -134,7 +142,7 @@ export default function PeopleScreen() {
       if (filter === "blocked" && !u.disabled) return false;
       if (filter === "inactive" && !isInactive(u, now)) return false;
       if (!q) return true;
-      return u.username.toLowerCase().includes(q) || (u.email ?? "").toLowerCase().includes(q) || u.id.toLowerCase().includes(q);
+      return (u.username ?? "").toLowerCase().includes(q) || (u.email ?? "").toLowerCase().includes(q) || (u.id ?? "").toLowerCase().includes(q);
     });
   }, [all, query, filter, now]);
 
@@ -152,11 +160,16 @@ export default function PeopleScreen() {
           ...(d.request.body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(d.request.body) } : {}),
         },
       );
-      toast("success", d.done(data ?? {}));
+      // Сначала обновить список, потом сказать об успехе: иначе при упавшем
+      // обновлении «готово» и «не удалось обновить» придут в обратном порядке.
       await refresh();
+      toast("success", d.done(data ?? {}));
     } catch (e) {
-      if (e instanceof AuthRequiredError) throw e;
-      toast("error", `Не получилось: ${errorMessage(e)}`);
+      // run зовут без await (из обработчиков меню), так что бросать отсюда нельзя —
+      // промис никто не поймает. Кончился вход — тот же путь, что у опроса: на SSO.
+      if (e instanceof AuthRequiredError) void login();
+      else if (e instanceof ForbiddenError) onForbidden();
+      else toast("error", `Не получилось: ${errorMessage(e)}`);
     } finally {
       setBusyId(null);
     }
@@ -166,67 +179,68 @@ export default function PeopleScreen() {
   const runRef = useRef(run);
   runRef.current = run;
 
-  const columns = useMemo(
+  const columns = useMemo<DataColumn<UserRecord>[]>(
     () => [
-      col.accessor("username", {
+      {
         id: "account",
         header: "Аккаунт",
-        sortFn: "text",
-        cell: ({ row }) => {
-          const u = row.original;
-          return (
-            <div className="flex items-center gap-2.5">
-              <span className="grid h-[26px] w-[26px] flex-none place-items-center rounded-lg bg-[color-mix(in_srgb,var(--flame-tip)_18%,transparent)] text-[11px] font-semibold text-accent-text" aria-hidden="true">
-                {u.username.charAt(0).toUpperCase()}
-              </span>
-              <div className="min-w-0">
-                <div title={`ID ${u.id}`}>{u.username}</div>
-                <div className="font-mono text-[11px] text-ink-dim">{u.email ?? "—"}</div>
-              </div>
+        value: u => u.username ?? "",
+        sort: "text",
+        cell: u => (
+          <div className="flex max-w-[15rem] items-center gap-2.5">
+            <span className="grid h-[26px] w-[26px] flex-none place-items-center rounded-lg bg-[color-mix(in_srgb,var(--flame-tip)_18%,transparent)] text-[11px] font-semibold text-accent-text" aria-hidden="true">
+              {(u.username ?? "").charAt(0).toUpperCase() || "?"}
+            </span>
+            <div className="min-w-0">
+              <div className="truncate" title={`${u.username ?? ""} · ID ${u.id}`}>{u.username ?? "—"}</div>
+              <div className="truncate font-mono text-[11px] text-ink-dim" title={u.email ?? undefined}>{u.email ?? "—"}</div>
             </div>
-          );
-        },
-      }),
-      col.accessor(u => (u.disabled ? 2 : u.admin ? 1 : 0), {
+          </div>
+        ),
+      },
+      {
         id: "status",
         header: "Статус",
-        cell: ({ row }) => {
-          const u = row.original;
-          return (
-            <span className="inline-flex items-center gap-2 whitespace-nowrap">
-              {u.disabled ? <Badge variant="danger">заблокирован</Badge> : u.admin ? <Badge variant="admin">админ</Badge> : <Badge>обычный</Badge>}
-              {u.disabled && u.admin && <Badge variant="admin">админ</Badge>}
-              {u.id === selfId && <span className="text-[11.5px] text-ink-dim">· это вы</span>}
-            </span>
-          );
-        },
-      }),
-      col.accessor(u => u.createdAt ?? 0, {
-        id: "createdAt",
-        header: "Регистрация",
-        cell: ({ row }) => <span className="text-[12px] text-ink-dim">{formatDate(row.original.createdAt)}</span>,
-      }),
-      col.accessor(u => u.lastSeen ?? 0, {
-        id: "lastSeen",
-        header: "Последний вход",
-        cell: ({ row }) => (
-          <span className="text-[12px] text-ink-dim" title={row.original.lastSeen ? new Date(row.original.lastSeen).toLocaleString("ru-RU") : undefined}>
-            {formatLastSeen(row.original.lastSeen, now)}
+        value: u => (u.disabled ? 2 : u.admin ? 1 : 0),
+        sort: "number",
+        cell: u => (
+          <span className="inline-flex items-center gap-2 whitespace-nowrap">
+            {u.disabled ? <Badge variant="danger">заблокирован</Badge> : u.admin ? <Badge variant="admin">админ</Badge> : <Badge>обычный</Badge>}
+            {u.disabled && u.admin && <Badge variant="admin">админ</Badge>}
+            {u.id === selfId && <span className="text-[11.5px] text-ink-dim">· это вы</span>}
           </span>
         ),
-      }),
-      col.display({
+      },
+      {
+        id: "createdAt",
+        header: "Регистрация",
+        value: u => u.createdAt ?? 0,
+        sort: "number",
+        cell: u => <span className="text-[12px] text-ink-dim">{formatDate(u.createdAt)}</span>,
+      },
+      {
+        id: "lastSeen",
+        header: "Последний вход",
+        value: u => u.lastSeen ?? 0,
+        sort: "number",
+        cell: u => (
+          <span className="text-[12px] text-ink-dim" title={u.lastSeen ? formatDateTime(u.lastSeen) : undefined}>
+            {formatLastSeen(u.lastSeen, now)}
+          </span>
+        ),
+      },
+      {
         id: "actions",
-        header: () => <span className="sr-only">Действия</span>,
-        cell: ({ row }) => {
-          const u = row.original;
+        header: "Действия",
+        hideHeader: true,
+        cell: u => {
           const self = u.id === selfId;
           const go = (a: Action) => () => void runRef.current(u, a);
           return (
             <div className="text-right">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" disabled={busyId === u.id} aria-label={`Действия: ${u.username}`}>
+                  <Button variant="ghost" size="icon" disabled={busyId === u.id} aria-label={`Действия: ${u.username ?? u.id}`}>
                     <span aria-hidden="true" className="text-base leading-none">⋯</span>
                   </Button>
                 </DropdownMenuTrigger>
@@ -243,23 +257,21 @@ export default function PeopleScreen() {
             </div>
           );
         },
-      }),
+      },
     ],
     [selfId, busyId, now],
   );
 
-  if (forbidden) return <ForbiddenGate />;
-
-  const summary = `${counts.total} ${plural(counts.total, "аккаунт", "аккаунта", "аккаунтов")} · ${counts.admins} ${plural(counts.admins, "админ", "админа", "админов")} · ${counts.blocked} ${plural(counts.blocked, "заблокирован", "заблокированы", "заблокированы")}`;
+  const summary = `${counts.total} ${plural(counts.total, "аккаунт", "аккаунта", "аккаунтов")} · ${counts.admins} ${plural(counts.admins, "админ", "админа", "админов")} · ${counts.blocked} ${plural(counts.blocked, "заблокирован", "заблокированы", "заблокировано")}`;
   const filtered = query.trim() !== "" || filter !== "all";
 
   let body;
   if (loadError !== null) {
     body = (
       <div className="p-6">
-        {loadError === "HTTP 501"
+        {loadError.status === 501
           ? <EmptyState kind="unsupported" title="Управление людьми не настроено" text="В Админке не задан сервис входа (auth в SERVICES_JSON)." />
-          : <EmptyState kind="error" text={loadError} action={{ label: "Повторить", onClick: () => void refresh() }} />}
+          : <EmptyState kind="error" text={loadError.message} action={{ label: "Повторить", onClick: () => void refresh() }} />}
       </div>
     );
   } else if (users === null) {
@@ -297,6 +309,7 @@ export default function PeopleScreen() {
           {filtered && <span className="ml-auto text-[12px] text-ink-dim">Показано {rows.length} из {counts.total}</span>}
         </div>
         <DataTable
+          label="Аккаунты"
           columns={columns}
           rows={rows}
           getRowId={u => u.id}

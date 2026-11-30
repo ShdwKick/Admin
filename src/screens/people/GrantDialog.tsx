@@ -13,7 +13,7 @@ export function GrantDialog({ open, onOpenChange, candidates, onPick }: {
   const [q, setQ] = useState("");
   const shown = candidates.filter(u => {
     const s = q.trim().toLowerCase();
-    return !s || u.username.toLowerCase().includes(s) || (u.email ?? "").toLowerCase().includes(s) || u.id.toLowerCase().includes(s);
+    return !s || (u.username ?? "").toLowerCase().includes(s) || (u.email ?? "").toLowerCase().includes(s) || (u.id ?? "").toLowerCase().includes(s);
   });
   return (
     <Dialog open={open} onOpenChange={o => { if (!o) setQ(""); onOpenChange(o); }}>

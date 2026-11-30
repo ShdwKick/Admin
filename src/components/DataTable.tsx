@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useMemo } from "react";
 import {
   createColumnHelper,
   createSortedRowModel,
@@ -23,17 +24,26 @@ const features = tableFeatures({
   sortFns: { text: sortFn_text, basic: sortFn_basic },
 });
 
-/** Описание колонки: см. columnHelper<T>(). */
-export type DataColumn<T extends RowData> = ColumnDef<typeof features, T, any>;
-
 /**
- * Помощник для описания колонок: `const col = columnHelper<User>()`, затем
- * `col.accessor("id", {...})` / `col.display({...})`. Колонки держать вне
- * компонента или в useMemo — новый массив на каждый рендер сбрасывает таблицу.
+ * Колонка таблицы — наш собственный вид описания: экраны не знают, что внутри
+ * TanStack, и смена версии библиотеки правится только в этом файле.
  */
-export function columnHelper<T extends RowData>() {
-  return createColumnHelper<typeof features, T>();
+export interface DataColumn<T> {
+  /** Устойчивый идентификатор (его же принимает initialSort). */
+  id: string;
+  /** Видимый заголовок; он же имя кнопки сортировки для скринридера. */
+  header: string;
+  /** Скрыть заголовок визуально, оставив для скринридера (колонка с меню «⋯»). */
+  hideHeader?: boolean;
+  /** Что нарисовать в ячейке. */
+  cell: (row: T) => ReactNode;
+  /** Значение для сортировки. Без него колонка не сортируется. */
+  value?: (row: T) => string | number;
+  /** Как сравнивать value: «text» — по алфавиту без учёта регистра, «number» — по величине. */
+  sort?: "text" | "number";
 }
+
+const SORT_FN = { text: "text", number: "basic" } as const;
 
 interface DataTableProps<T extends RowData> {
   columns: DataColumn<T>[];
@@ -41,6 +51,8 @@ interface DataTableProps<T extends RowData> {
   rows: T[];
   /** Устойчивый ключ строки (id): по индексу открытые меню «⋯» слетали бы при каждом обновлении. */
   getRowId: (row: T) => string;
+  /** Доступное имя таблицы (aria-label): скринридер называет таблицу по нему. */
+  label: string;
   /** Сортировка при первом показе. */
   initialSort?: { id: string; desc?: boolean };
   /** Что показать, когда строк нет (обычно <EmptyState />). */
@@ -51,14 +63,26 @@ interface DataTableProps<T extends RowData> {
 
 /**
  * Плотная таблица: заголовки-кнопки с сортировкой (aria-sort), строки с hover.
- * Поле поиска и фильтры в таблицу НЕ входят — это дело экрана. Ячейки колонки
- * без accessor (меню «⋯») не сортируются.
+ * Поле поиска и фильтры в таблицу НЕ входят — это дело экрана. Колонка без
+ * value (меню «⋯») не сортируется.
  */
-export function DataTable<T extends RowData>({ columns, rows, getRowId, initialSort, empty, rowClassName }: DataTableProps<T>) {
+export function DataTable<T extends RowData>({ columns, rows, getRowId, label, initialSort, empty, rowClassName }: DataTableProps<T>) {
+  // Перевод наших колонок в колонки библиотеки — единственное место, знающее её имена.
+  const tableColumns = useMemo(() => {
+    const helper = createColumnHelper<typeof features, T>();
+    return columns.map((c): ColumnDef<typeof features, T, any> => {
+      const header = c.hideHeader ? () => <span className="sr-only">{c.header}</span> : c.header;
+      const cell = ({ row }: { row: { original: T } }) => c.cell(row.original);
+      return c.value
+        ? helper.accessor(c.value, { id: c.id, header, cell, sortFn: SORT_FN[c.sort ?? "text"] })
+        : helper.display({ id: c.id, header, cell });
+    });
+  }, [columns]);
+
   const initialSorting: SortingState = initialSort ? [{ id: initialSort.id, desc: !!initialSort.desc }] : [];
   const table = useTable({
     features,
-    columns,
+    columns: tableColumns,
     data: rows,
     getRowId,
     initialState: { sorting: initialSorting },
@@ -69,7 +93,7 @@ export function DataTable<T extends RowData>({ columns, rows, getRowId, initialS
 
   return (
     <>
-      <Table>
+      <Table aria-label={label}>
         <TableHeader>
           {table.getHeaderGroups().map(group => (
             <tr key={group.id}>
@@ -84,6 +108,7 @@ export function DataTable<T extends RowData>({ columns, rows, getRowId, initialS
                     {header.isPlaceholder ? null : canSort ? (
                       <button
                         type="button"
+                        aria-label={`Сортировать по: ${columns.find(c => c.id === header.column.id)?.header ?? header.column.id}`}
                         onClick={header.column.getToggleSortingHandler()}
                         className={cn(
                           "inline-flex items-center gap-1 rounded uppercase tracking-[0.07em] hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-flame-tip",

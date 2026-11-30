@@ -17,6 +17,19 @@ export class AuthRequiredError extends Error {
 }
 
 /**
+ * Любой другой не-2xx ответ. status — настоящий код HTTP: «так задумано»
+ * (404/501 на необязательный раздел) от сбоя экран отличает по нему, а не по
+ * тексту message, который сервер вправе менять. 401 и 403 сюда не попадают —
+ * это AuthRequiredError и ForbiddenError.
+ */
+export class HttpError extends Error {
+  constructor(public readonly status: number, message: string) {
+    super(message);
+    this.name = "HttpError";
+  }
+}
+
+/**
  * fetch к /api/* с токеном (auth.fetch сам обновит протухший и повторит один
  * раз). Ничего не показывает и никуда не уходит: что делать с
  * ForbiddenError/AuthRequiredError, решает экран (в фоновом опросе — usePoll).
@@ -44,7 +57,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   if (res.status === 403) throw new ForbiddenError();
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.message || `HTTP ${res.status}`);
+    throw new HttpError(res.status, body.message || `HTTP ${res.status}`);
   }
   return (res.status === 204 ? null : await res.json()) as T;
 }

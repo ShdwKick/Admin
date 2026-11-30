@@ -18,6 +18,11 @@ export function formatDate(ts: number | null): string {
   return ts ? new Date(ts).toLocaleDateString("ru-RU") : "—";
 }
 
+/** Полная дата и время для подсказки (title): «30.11.2026, 12:00:00». */
+export function formatDateTime(ts: number): string {
+  return new Date(ts).toLocaleString("ru-RU");
+}
+
 export function formatLastSeen(ts: number | null, now: number): string {
   if (!ts) return "никогда";
   const diff = now - ts;

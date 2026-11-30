@@ -15,10 +15,13 @@ export interface ConfirmOptions {
 }
 
 interface Pending extends ConfirmOptions {
+  /** Номер вызова: ключ для тела диалога, чтобы набранное слово не переезжало в следующий confirm(). */
+  id: number;
   resolve: (ok: boolean) => void;
 }
 
 let pending: Pending | null = null;
+let nextId = 1;
 let setHost: ((p: Pending | null) => void) | null = null;
 
 /**
@@ -31,7 +34,7 @@ export function confirm(options: ConfirmOptions): Promise<boolean> {
   return new Promise(resolve => {
     pending?.resolve(false); // один диалог за раз
     if (!setHost) return resolve(false);
-    pending = { ...options, resolve };
+    pending = { ...options, id: nextId++, resolve };
     setHost(pending);
   });
 }
@@ -53,7 +56,7 @@ export function ConfirmHost() {
 
   return (
     <Dialog open={current !== null} onOpenChange={open => { if (!open) finish(false); }}>
-      {current && <ConfirmBody key={current.title + String(current.confirmWord)} opts={current} onDone={finish} />}
+      {current && <ConfirmBody key={current.id} opts={current} onDone={finish} />}
     </Dialog>
   );
 }

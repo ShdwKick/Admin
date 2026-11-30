@@ -1,4 +1,5 @@
-import { Navigate, createBrowserRouter, useParams } from "react-router-dom";
+import { Navigate, createBrowserRouter, useParams, useRouteError } from "react-router-dom";
+import { EmptyState } from "./components/EmptyState";
 import { Shell } from "./components/Shell";
 import PeopleScreen from "./screens/people/PeopleScreen";
 import type { Overview } from "./lib/types";
@@ -20,8 +21,27 @@ function ServicePlaceholder() {
 }
 
 /**
+ * Граница ошибок экрана: исключение при отрисовке любого экрана (запись
+ * неожиданной формы из чужого сервиса) гасит только область экрана, а не всё
+ * приложение; меню остаётся, можно уйти на другой раздел.
+ */
+function RouteError() {
+  const error = useRouteError();
+  console.error("экран упал:", error);
+  return (
+    <EmptyState
+      kind="error"
+      title="Экран не смог отрисоваться"
+      text={error instanceof Error ? error.message : String(error)}
+      action={{ label: "Перезагрузить", onClick: () => location.reload() }}
+    />
+  );
+}
+
+/**
  * Таблица маршрутов. Следующие задачи заменяют element у своего пути; пути
- * и их порядок не меняют. `/` ведёт на Пульс — экран по умолчанию.
+ * и их порядок не меняют; новые пути — внутрь маршрута с errorElement. `/` ведёт
+ * на Пульс — экран по умолчанию.
  * initial — сводка, уже полученная при проверке доступа (см. App).
  */
 export function createRouter(initial: Overview) {
@@ -31,14 +51,20 @@ export function createRouter(initial: Overview) {
       element: <Shell initial={initial} />,
       children: [
         { index: true, element: <Navigate to="/pulse" replace /> },
-        { path: "pulse", element: <Placeholder title="Пульс" /> },
-        { path: "moderation", element: <Placeholder title="Модерация" /> },
-        { path: "logs", element: <Placeholder title="Логи" /> },
-        { path: "metrics", element: <Placeholder title="Метрики" /> },
-        { path: "people", element: <PeopleScreen /> },
-        { path: "services/:id", element: <ServicePlaceholder /> },
-        { path: "services/:id/:tool", element: <ServicePlaceholder /> },
-        { path: "*", element: <Placeholder title="Такой страницы нет" /> },
+        // Беспутевой маршрут-обёртка: ошибка экрана ловится здесь, внутри оболочки.
+        {
+          errorElement: <RouteError />,
+          children: [
+            { path: "pulse", element: <Placeholder title="Пульс" /> },
+            { path: "moderation", element: <Placeholder title="Модерация" /> },
+            { path: "logs", element: <Placeholder title="Логи" /> },
+            { path: "metrics", element: <Placeholder title="Метрики" /> },
+            { path: "people", element: <PeopleScreen /> },
+            { path: "services/:id", element: <ServicePlaceholder /> },
+            { path: "services/:id/:tool", element: <ServicePlaceholder /> },
+            { path: "*", element: <Placeholder title="Такой страницы нет" /> },
+          ],
+        },
       ],
     },
   ]);
