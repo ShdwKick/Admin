@@ -47,3 +47,14 @@ export interface Overview {
   services: ServiceSnapshot[];
   self: { logs: SelfLogEntry[] };
 }
+
+/** Аккаунт из GET /api/users (Auth /internal/users). Время — мс; null — «никогда». */
+export interface UserRecord {
+  id: string;
+  username: string;
+  email: string | null;
+  createdAt: number | null;
+  disabled: boolean;
+  admin: boolean;
+  lastSeen: number | null;
+}

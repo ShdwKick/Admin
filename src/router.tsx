@@ -1,5 +1,6 @@
 import { Navigate, createBrowserRouter, useParams } from "react-router-dom";
 import { Shell } from "./components/Shell";
+import PeopleScreen from "./screens/people/PeopleScreen";
 import type { Overview } from "./lib/types";
 
 // Экраны — в задачах 4 и 6–9, страницы сервисов — в 10 и далее. Пока везде
@@ -34,7 +35,7 @@ export function createRouter(initial: Overview) {
         { path: "moderation", element: <Placeholder title="Модерация" /> },
         { path: "logs", element: <Placeholder title="Логи" /> },
         { path: "metrics", element: <Placeholder title="Метрики" /> },
-        { path: "people", element: <Placeholder title="Люди" /> },
+        { path: "people", element: <PeopleScreen /> },
         { path: "services/:id", element: <ServicePlaceholder /> },
         { path: "services/:id/:tool", element: <ServicePlaceholder /> },
         { path: "*", element: <Placeholder title="Такой страницы нет" /> },

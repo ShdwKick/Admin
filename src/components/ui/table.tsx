@@ -39,7 +39,7 @@ const TableHead = React.forwardRef<HTMLTableCellElement, React.ThHTMLAttributes<
     <th
       ref={ref}
       className={cn(
-        "border-b border-[color-mix(in_srgb,var(--flame-tip)_14%,transparent)] px-3.5 py-2 text-left text-[10.5px] font-medium uppercase tracking-[0.07em] text-ink-dim",
+        "whitespace-nowrap border-b border-[color-mix(in_srgb,var(--flame-tip)_14%,transparent)] px-3.5 py-2 text-left text-[10.5px] font-medium uppercase tracking-[0.07em] text-ink-dim",
         className,
       )}
       {...props}
