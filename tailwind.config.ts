@@ -3,6 +3,11 @@ import type { Config } from "tailwindcss";
 // Цвета не хранятся здесь — только ссылки на CSS-переменные из
 // src/styles/tokens.css, чтобы тема переключалась одним data-theme.
 export default {
+  // Vite вставляет свой CSS ВЫШЕ ссылки на assets/brand.css, поэтому при равной
+  // специфичности (0,1,0) классы bh-* из brand.css перебивали бы утилиты.
+  // Префикс #app (1,1,0) возвращает утилитам приоритет; подложка .bh-backdrop
+  // лежит рядом с #app, а не внутри, её это не касается.
+  important: "#app",
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     extend: {

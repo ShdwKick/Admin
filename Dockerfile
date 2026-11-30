@@ -31,6 +31,36 @@ RUN set -e; \
     done; \
     node --check server.js && node --check auth-client.js && node --check mailer.js
 
+# Страховка от забытого COPY: node --check не ловит отсутствующий файл, и без
+# этого образ собрался бы зелёным, а упал уже при старте контейнера. Обходим
+# *.js в /app (и server/, когда он появится), берём локальные require("./…")
+# и проверяем, что каждый резолвится от своего файла — без исполнения кода.
+# Заодно: без assets/brand.css сервер на промах по /assets/* отдаёт HTML, а
+# не 404, и страница молча теряет фирменный слой; пустой dist/static — то же
+# самое для бандла.
+RUN node -e ' \
+  const fs = require("fs"), path = require("path"), { createRequire } = require("module"); \
+  const files = fs.readdirSync(".").filter(f => f.endsWith(".js")); \
+  if (fs.existsSync("server")) { \
+    const walk = d => fs.readdirSync(d, { withFileTypes: true }).forEach(e => { \
+      const p = path.join(d, e.name); \
+      if (e.isDirectory()) walk(p); else if (e.name.endsWith(".js")) files.push(p); \
+    }); \
+    walk("server"); \
+  } \
+  const bad = []; \
+  for (const f of files) { \
+    const req = createRequire(path.resolve(f)); \
+    for (const m of fs.readFileSync(f, "utf8").matchAll(/require\(\s*[\x22\x27](\.{1,2}\/[^\x22\x27]*)[\x22\x27]\s*\)/g)) { \
+      try { req.resolve(m[1]); } catch { bad.push(f + ": require(" + m[1] + ") не резолвится"); } \
+    } \
+  } \
+  if (!fs.existsSync("assets/brand.css")) bad.push("нет assets/brand.css"); \
+  if (!fs.existsSync("dist/static") || fs.readdirSync("dist/static").length === 0) bad.push("dist/static пуст или отсутствует"); \
+  if (bad.length) { console.error("Проверка образа не прошла:\n" + bad.join("\n") + "\nПроверьте COPY в Dockerfile"); process.exit(1); } \
+  console.log("Проверка образа: " + files.length + " файлов, require резолвятся"); \
+'
+
 # Каталог данных: health-state.json (см. server.js). В контейнере он
 # смонтирован томом — см. docker-compose.yml. Создаём и отдаём node:node
 # ДО USER node — том создаётся на первом старте от рута и без этого
