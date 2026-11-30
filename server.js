@@ -74,8 +74,13 @@ const { DatabaseSync } = require("node:sqlite");
 
 const PORT = parseInt(process.env.PORT || "8793", 10);
 const HOST = process.env.HOST || "127.0.0.1";
-const APP_HTML = path.join(__dirname, "index.html");
+// Фронт — собранный Vite (npm run build) в dist/: index.html + хешированные
+// бандлы в dist/static/. Каталог assets/ (brand.css, brand.js, favicon,
+// auth-client-browser.js) лежит рядом и отдаётся как есть.
+const DIST_DIR = path.join(__dirname, "dist");
+const APP_HTML = path.join(DIST_DIR, "index.html");
 const ASSETS_DIR = path.join(__dirname, "assets");
+const STATIC_DIR = path.join(DIST_DIR, "static");
 
 const AUTH_ISSUER = (process.env.AUTH_ISSUER || "").replace(/\/+$/, "");
 const AUTH_CLIENT_ID = process.env.AUTH_CLIENT_ID || "admin";
@@ -265,11 +270,12 @@ async function readJsonBody(req, limit) {
 
 function serveApp(res) {
   try {
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-    res.end(fs.readFileSync(APP_HTML));
+    const html = fs.readFileSync(APP_HTML);
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
+    res.end(html);
   } catch {
     res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
-    res.end("index.html не найден рядом с server.js");
+    res.end("dist/index.html не найден — сначала npm run build");
   }
 }
 
@@ -278,14 +284,26 @@ const MIME = {
   ".js": "application/javascript; charset=utf-8", ".json": "application/json; charset=utf-8",
   ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2",
 };
+function sendFile(res, file, cache) {
+  if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return false;
+  res.writeHead(200, { "Content-Type": MIME[path.extname(file).toLowerCase()] || "application/octet-stream", "Cache-Control": cache });
+  fs.createReadStream(file).pipe(res);
+  return true;
+}
 function serveStatic(res, pathname) {
   if (!pathname.startsWith("/assets/")) return false;
   const file = path.join(__dirname, path.normalize(pathname).replace(/^([\\/])+/, ""));
   if (!(file === ASSETS_DIR || file.startsWith(ASSETS_DIR + path.sep))) return false;
-  if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return false;
-  res.writeHead(200, { "Content-Type": MIME[path.extname(file).toLowerCase()] || "application/octet-stream", "Cache-Control": "no-cache" });
-  fs.createReadStream(file).pipe(res);
-  return true;
+  return sendFile(res, file, "no-cache");
+}
+// Бандлы Vite: dist/static/<имя>-<хеш>.js|css — имя меняется с содержимым,
+// поэтому кэш «навсегда». Отдельный префикс /static/, а не /assets/: тот
+// целиком отдан каталогу assets/ выше.
+function serveBundle(res, pathname) {
+  if (!pathname.startsWith("/static/")) return false;
+  const file = path.join(DIST_DIR, path.normalize(pathname).replace(/^([\\/])+/, ""));
+  if (!file.startsWith(STATIC_DIR + path.sep)) return false;
+  return sendFile(res, file, "public, max-age=31536000, immutable");
 }
 
 // Свой лог — только последние события этого процесса, в памяти. Из
@@ -1085,7 +1103,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (method === "GET") {
-      if (p !== "/" && serveStatic(res, p)) return;
+      if (p !== "/" && (serveStatic(res, p) || serveBundle(res, p))) return;
       return serveApp(res); // SPA — маршрутизация на фронте
     }
     res.writeHead(405); res.end();

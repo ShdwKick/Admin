@@ -1,3 +1,15 @@
+# Слой сборки: фронт (React + Vite) собирается в dist/. node_modules и
+# исходники src/ в рантайм-образ не попадают.
+FROM node:24-alpine AS build
+
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY index.html vite.config.ts tsconfig.json tailwind.config.ts postcss.config.js ./
+COPY src/ ./src/
+RUN npm run build
+
+# Рантайм-слой: серверная часть по-прежнему без зависимостей.
 FROM node:24-alpine
 
 WORKDIR /app
@@ -9,12 +21,12 @@ WORKDIR /app
 # runHealthCheck) — история /internal/stats по времени, раз в час. Текущие
 # цифры «сейчас» (Обзор/детали сервиса) по-прежнему не хранятся — дёргаются
 # из /internal/* остальных сервисов на лету.
-COPY *.js ./
-COPY index.html ./
+COPY server.js auth-client.js mailer.js ./
 COPY assets/ ./assets/
+COPY --from=build /app/dist/ ./dist/
 
 RUN set -e; \
-    for f in server.js auth-client.js mailer.js index.html; do \
+    for f in server.js auth-client.js mailer.js dist/index.html; do \
       test -f "$f" || { echo "В образе нет $f — проверьте COPY в Dockerfile"; exit 1; }; \
     done; \
     node --check server.js && node --check auth-client.js && node --check mailer.js

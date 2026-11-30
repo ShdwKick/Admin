@@ -1,12 +1,14 @@
+<!doctype html>
 <meta charset="utf-8">
 <title>Админка · BurningHouse</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- Админка — не для поисковиков ни при каких условиях (см. тот же приём
      у Movies/index.html и Auth/index.html). -->
 <meta name="robots" content="noindex, nofollow">
-<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-<link rel="stylesheet" href="assets/brand.css">
-<link rel="stylesheet" href="assets/styles.css">
+<!-- vite-ignore: ссылки на assets/ Vite не трогает (иначе brand.* получили бы
+     хеши и влились в бандл) — их отдаёт server.js как есть. -->
+<link rel="icon" type="image/svg+xml" vite-ignore href="/assets/favicon.svg">
+<link rel="stylesheet" vite-ignore href="/assets/brand.css">
 
 <!-- Горящий дом под всем приложением, приглушённый вариант — здесь работают,
      а не любуются. Искры — bh-sparks--pulse: вспыхивают дискретно, не горят
@@ -17,47 +19,9 @@
   <div class="bh-layer bh-sparks bh-sparks--pulse" data-bh-sparks="5"></div>
 </div>
 
-<div class="bh-page">
-  <!-- Шапка по образцу «Финансов»: лого-локап | заголовок+подзаголовок | спейсер
-       | иконки-кнопки. .scrolled навешивает app.js по скроллу. -->
-  <div class="appbar" id="appbar">
-    <div class="appbar-inner">
-      <div class="bh-lockup">
-        <a class="bh-lockup-home" href="https://burninghouse.ru" aria-label="BurningHouse — каталог сервисов">
-          <svg class="bh-mark" viewBox="0 0 24 24" aria-hidden="true">
-            <defs>
-              <linearGradient id="bhFlameBar" x1="0" y1="1" x2="0" y2="0">
-                <stop offset="0" stop-color="var(--flame-base, #581c87)"/>
-                <stop offset="1" stop-color="var(--flame-tip, #c77dff)"/>
-              </linearGradient>
-            </defs>
-            <path class="bh-flame" fill="url(#bhFlameBar)" fill-rule="evenodd"
-                  d="M12 1.2C13.6 5 16.4 6.6 18.2 9.4C21.4 14.4 18.6 22.4 12 22.4C5.4 22.4 2.6 14.4 5.8 9.4C7.2 7.2 9.2 6 10.2 3.4C10.9 5.6 11.4 6.6 12 7.4C12.4 5.6 12.3 3.4 12 1.2ZM12 9.8 7.4 13.6V19.2H16.6V13.6Z"/>
-          </svg>
-          <span class="bh-name">BurningHouse</span>
-        </a>
-      </div>
-      <div>
-        <h1><a href="#overview" aria-label="Админка — на обзор">Админка</a></h1>
-        <div class="sub">Аналитика, логи и роли по сервисам</div>
-      </div>
-      <div class="spacer"></div>
-      <button class="icon-btn" id="themeBtn" title="Тема" aria-label="Тема"></button>
-      <span class="who-name" id="whoName" style="display:none"></span>
-      <button class="icon-btn" id="accountBtn" title="Аккаунт BurningHouse" aria-label="Аккаунт BurningHouse" style="display:none">
-        <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-7 8-7s8 3 8 7"/></svg>
-      </button>
-      <button class="icon-btn" id="logoutBtn" title="Выйти" aria-label="Выйти" style="display:none">
-        <svg class="icon" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-      </button>
-    </div>
-  </div>
+<!-- Корень React; рядом с фоном, как раньше <main id="app"> -->
+<div id="app"></div>
 
-  <main id="app">
-    <div class="bh-empty">Загрузка…</div>
-  </main>
-</div>
-
-<script src="assets/brand.js"></script>
-<script src="assets/auth-client-browser.js"></script>
-<script src="assets/app.js"></script>
+<script vite-ignore src="/assets/brand.js"></script>
+<script vite-ignore src="/assets/auth-client-browser.js"></script>
+<script type="module" src="/src/main.tsx"></script>
