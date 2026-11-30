@@ -64,14 +64,16 @@ function cacheDrop(service) {
  *
  * GET отвечает из кэша на 10 секунд; любой другой метод по этому сервису
  * сбрасывает все его записи (в том числе когда сам вызов упал — он мог
- * успеть что-то изменить).
+ * успеть что-то изменить). cache: false — явный обход чтения из кэша для
+ * вызовов, которые наблюдают реальность, а не обслуживают экран (health-check
+ * и снимок метрик); свежий ответ при этом всё равно кладётся в кэш.
  */
-async function callService(service, urlPath, { method = "GET", body, timeout = 5000 } = {}) {
+async function callService(service, urlPath, { method = "GET", body, timeout = 5000, cache: useCache = true } = {}) {
   if (method !== "GET") {
     try { return await fetchService(service, urlPath, { method, body, timeout }); }
     finally { cacheDrop(service); }
   }
-  const hit = cacheGet(service, urlPath);
+  const hit = useCache ? cacheGet(service, urlPath) : undefined;
   if (hit) return hit.data;
   const gen = generation.get(service.id) || 0;
   const data = await fetchService(service, urlPath, { method, body, timeout });
@@ -127,9 +129,9 @@ async function relayModerationNotification(service, data) {
 }
 
 /** Общее для /api/overview (все сервисы разом) и /api/services/:id/stats (один). */
-async function fetchServiceStats(service) {
+async function fetchServiceStats(service, { cache } = {}) {
   try {
-    const stats = await callService(service, "/internal/stats");
+    const stats = await callService(service, "/internal/stats", cache === false ? { cache: false } : undefined);
     // baseUrl уходит фронту не просто справочно: он публичный домен сервиса
     // и так, а вкладкам «Библиотека»/«Модерация» у Puzzle нужен, чтобы
     // достроить абсолютный <img src> — свои /uploads/* сервис отдаёт по

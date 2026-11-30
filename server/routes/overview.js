@@ -8,7 +8,7 @@ async function handle(req, res, ctx) {
 
   // Сводка по всем сервисам разом — параллельно, каждый может упасть отдельно.
   if (p === "/api/overview" && method === "GET") {
-    const results = await Promise.all(services.map(fetchServiceStats));
+    const results = await Promise.all(services.map(s => fetchServiceStats(s)));
     return json(res, 200, { services: results, self: { logs: recent(20) } });
   }
 

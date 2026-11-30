@@ -85,8 +85,10 @@ function createHealthCheck({ dataDir, metricsDb, intervalMs, retentionDays, publ
     logSelf("warn", "Health-check: письмо о недоступности отправлено", { down: down.map(d => d.id), to: admins.map(a => a.email) });
   }
 
+  // Проверка (и по расписанию, и вручную) и снимок метрик смотрят в сеть, а не
+  // в кэш callService: наблюдаем реальное состояние, а не обслуживаем экран.
   async function runHealthCheck() {
-    const results = await Promise.all(getServices().map(fetchServiceStats));
+    const results = await Promise.all(getServices().map(s => fetchServiceStats(s, { cache: false })));
     const down = results.filter(r => !r.ok);
     const ts = Date.now();
 
