@@ -33,6 +33,21 @@ export class HttpError extends Error {
  * fetch к /api/* с токеном (auth.fetch сам обновит протухший и повторит один
  * раз). Ничего не показывает и никуда не уходит: что делать с
  * ForbiddenError/AuthRequiredError, решает экран (в фоновом опросе — usePoll).
+ *
+ * ── Правила для экрана, который сам зовёт api() ──
+ * Обработчики кликов зовутся без await, поэтому НАРУЖУ из них не бросать
+ * (необработанный отказ = тишина). Ловить так:
+ *   AuthRequiredError → `login().catch(...)` из lib/auth. Само не случится: «молча
+ *                       на вход» делает только usePoll, а не api();
+ *   ForbiddenError    → гейт экрана. Образец — PeopleScreen: внешний компонент держит
+ *                       `forbidden`, внутренний держит опрос и данные; при 403 он
+ *                       размонтируется, и опрос умирает вместе с ним;
+ *   HttpError         → `.status` решает, «так задумано» (404/501 → EmptyState
+ *                       unsupported) или сбой; по тексту message не судить;
+ *   TypeError         → обрыв связи, это НЕ HttpError; errorMessage() называет его
+ *                       «нет связи с сервером»; на действии — тост, на первой
+ *                       загрузке — EmptyState error;
+ *   остальное         → toast("error", `Не получилось: ${errorMessage(e)}`).
  */
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   // auth.fetch ставит Authorization: Bearer на любой url. Токен браузера

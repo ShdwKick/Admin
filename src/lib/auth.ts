@@ -92,12 +92,29 @@ export function takeReturnTo(): string | null {
   return taken.to;
 }
 
-/** Уходит на SSO, запомнив текущий экран. */
+let loginInFlight: Promise<void> | null = null;
+// Возврат кнопкой «назад» из bfcache оживляет страницу с застрявшим «вход идёт».
+window.addEventListener("pageshow", e => { if (e.persisted) loginInFlight = null; });
+
+/**
+ * Уходит на SSO, запомнив текущий экран. Идемпотентен: пока один вход в
+ * полёте, повторные вызовы получают тот же промис. Иначе действие и тик
+ * опроса, одновременно получившие 401, писали бы в sessionStorage разные
+ * verifier/state и делали бы по очереди переход — возврат с SSO давал бы
+ * несовпадение state, то есть «вход не работает». При сбое (бросил клиент)
+ * защита снимается, и можно пробовать снова.
+ */
 export function login(): Promise<void> {
-  try {
-    sessionStorage.setItem(RETURN_KEY, location.pathname + location.search);
-  } catch { /* без ключа вернёмся на корень — не страшно */ }
-  return getAuth().login();
+  loginInFlight ??= (async () => {
+    try {
+      sessionStorage.setItem(RETURN_KEY, location.pathname + location.search);
+    } catch { /* без ключа вернёмся на корень — не страшно */ }
+    await getAuth().login();
+  })().catch(e => {
+    loginInFlight = null;
+    throw e;
+  });
+  return loginInFlight;
 }
 
 /** Выход: токены чистятся, Auth разлогинивает и возвращает на корень (он зарегистрирован). */

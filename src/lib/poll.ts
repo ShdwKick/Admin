@@ -31,7 +31,9 @@ interface PollOptions {
  *     иначе пользователь получит и плашку, и тост.
  *  4. AuthRequiredError тоста не даёт никогда: токены кончились, usePoll молча
  *     останавливается и уходит в login() (экран запоминается и восстанавливается
- *     после возврата). ForbiddenError, если fn её не поймала, — обычный сбой
+ *     после возврата; если сам вход не удался — тост «Не удалось перейти ко входу»).
+ *     Это работает ТОЛЬКО внутри usePoll: экран, который сам зовёт api() на
+ *     действии, обязан поймать AuthRequiredError и позвать login() сам (см. api.ts). ForbiddenError, если fn её не поймала, — обычный сбой
  *     с текстом «нет доступа»; гейт «нет доступа» по ней показывает только Shell.
  *
  * refresh() — «Обновить» по требованию. Он НИКОГДА не отклоняется: резолвится
@@ -70,7 +72,7 @@ export function usePoll(
         if (e instanceof AuthRequiredError) {
           stopped = true;
           stop();
-          void login();
+          login().catch(e => toast("error", `Не удалось перейти ко входу: ${errorMessage(e)}`));
           return false;
         }
         console.error("poll:", e);

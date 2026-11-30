@@ -39,6 +39,19 @@ function RouteError() {
 }
 
 /**
+ * Граница на корне: оболочка сама разбирает /api/overview, и неожиданный ответ
+ * может уронить её саму — без этой границы показалась бы стандартная страница
+ * React Router. Меню здесь уже нет, поэтому отдельная страница по центру.
+ */
+function RootError() {
+  return (
+    <div className="flex h-full items-center justify-center p-6">
+      <RouteError />
+    </div>
+  );
+}
+
+/**
  * Таблица маршрутов. Следующие задачи заменяют element у своего пути; пути
  * и их порядок не меняют; новые пути — внутрь маршрута с errorElement. `/` ведёт
  * на Пульс — экран по умолчанию.
@@ -49,6 +62,7 @@ export function createRouter(initial: Overview) {
     {
       path: "/",
       element: <Shell initial={initial} />,
+      errorElement: <RootError />,
       children: [
         { index: true, element: <Navigate to="/pulse" replace /> },
         // Беспутевой маршрут-обёртка: ошибка экрана ловится здесь, внутри оболочки.

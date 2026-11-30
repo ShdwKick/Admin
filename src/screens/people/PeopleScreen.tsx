@@ -167,7 +167,7 @@ function PeopleLive({ onForbidden }: { onForbidden: () => void }) {
     } catch (e) {
       // run зовут без await (из обработчиков меню), так что бросать отсюда нельзя —
       // промис никто не поймает. Кончился вход — тот же путь, что у опроса: на SSO.
-      if (e instanceof AuthRequiredError) void login();
+      if (e instanceof AuthRequiredError) login().catch(err => toast("error", `Не удалось перейти ко входу: ${errorMessage(err)}`));
       else if (e instanceof ForbiddenError) onForbidden();
       else toast("error", `Не получилось: ${errorMessage(e)}`);
     } finally {
