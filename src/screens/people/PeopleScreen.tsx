@@ -4,19 +4,19 @@ import { confirm } from "../../components/ConfirmDialog";
 import { EmptyState } from "../../components/EmptyState";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../../components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "../../components/ui/dropdown-menu";
 import { Input } from "../../components/ui/input";
+import { GrantDialog } from "./GrantDialog";
 import { ForbiddenGate } from "../Gate";
 import { AuthRequiredError, ForbiddenError, api, errorMessage } from "../../lib/api";
 import { currentUser } from "../../lib/auth";
 import { usePoll } from "../../lib/poll";
 import { toast } from "../../lib/toast";
+import { DAY, formatDate, formatLastSeen, plural } from "../../lib/format";
 import { cn } from "../../lib/utils";
 import type { UserRecord } from "../../lib/types";
 
 const REFRESH_MS = 30_000;
-const DAY = 86_400_000;
 const INACTIVE_DAYS = 30;
 
 type Action = "admin" | "disabled" | "logout-all" | "ban-devices" | "delete";
@@ -29,36 +29,9 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: "inactive", label: `Неактивные ${INACTIVE_DAYS}+ дней` },
 ];
 
-/** 1 аккаунт, 2 аккаунта, 5 аккаунтов. */
-function plural(n: number, one: string, few: string, many: string): string {
-  const m10 = n % 10;
-  const m100 = n % 100;
-  if (m10 === 1 && m100 !== 11) return one;
-  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
-  return many;
-}
-
 /** «Неактивен»: не заходил ни разу или последний вход был больше 30 дней назад. */
 function isInactive(u: UserRecord, now: number): boolean {
   return u.lastSeen === null || now - u.lastSeen > INACTIVE_DAYS * DAY;
-}
-
-function formatDate(ts: number | null): string {
-  return ts ? new Date(ts).toLocaleDateString("ru-RU") : "—";
-}
-
-function formatLastSeen(ts: number | null, now: number): string {
-  if (!ts) return "никогда";
-  const diff = now - ts;
-  if (diff < 5 * 60_000) return "сейчас";
-  const d = new Date(ts);
-  const time = d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
-  const startOfToday = new Date(now).setHours(0, 0, 0, 0);
-  if (ts >= startOfToday) return `сегодня, ${time}`;
-  if (ts >= startOfToday - DAY) return `вчера, ${time}`;
-  const days = Math.floor((startOfToday - ts) / DAY) + 1;
-  if (days < INACTIVE_DAYS) return `${days} ${plural(days, "день", "дня", "дней")} назад`;
-  return d.toLocaleDateString("ru-RU");
 }
 
 /** Что спросить, что отправить и что сказать в тосте — по каждому действию. */
@@ -357,49 +330,5 @@ export default function PeopleScreen() {
         onPick={u => { setGrantOpen(false); void run(u, "admin"); }}
       />
     </div>
-  );
-}
-
-/** «Выдать доступ»: выбор среди существующих аккаунтов без доступа; создания аккаунтов нет. */
-function GrantDialog({ open, onOpenChange, candidates, onPick }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  candidates: UserRecord[];
-  onPick: (u: UserRecord) => void;
-}) {
-  const [q, setQ] = useState("");
-  const shown = candidates.filter(u => {
-    const s = q.trim().toLowerCase();
-    return !s || u.username.toLowerCase().includes(s) || (u.email ?? "").toLowerCase().includes(s) || u.id.toLowerCase().includes(s);
-  });
-  return (
-    <Dialog open={open} onOpenChange={o => { if (!o) setQ(""); onOpenChange(o); }}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Выдать доступ в Админку</DialogTitle>
-          <DialogDescription>Выберите аккаунт, которому нужен доступ. Новые аккаунты здесь не создаются.</DialogDescription>
-        </DialogHeader>
-        <Input placeholder="Логин, почта или ID" aria-label="Найти аккаунт" value={q} onChange={e => setQ(e.target.value)} />
-        <ul className="m-0 flex max-h-64 list-none flex-col gap-0.5 overflow-y-auto p-0">
-          {shown.map(u => (
-            <li key={u.id}>
-              <button
-                type="button"
-                onClick={() => { setQ(""); onPick(u); }}
-                className="flex w-full flex-col items-start rounded-lg px-3 py-1.5 text-left hover:bg-[color-mix(in_srgb,var(--flame-tip)_14%,transparent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-flame-tip"
-              >
-                <span className="text-[13px]">{u.username}</span>
-                <span className="font-mono text-[11px] text-ink-dim">{u.email ?? "—"}</span>
-              </button>
-            </li>
-          ))}
-          {shown.length === 0 && (
-            <li className="px-3 py-4 text-center text-[13px] text-ink-dim">
-              {candidates.length === 0 ? "Все аккаунты уже админы" : "Никого не нашлось"}
-            </li>
-          )}
-        </ul>
-      </DialogContent>
-    </Dialog>
   );
 }

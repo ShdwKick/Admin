@@ -1,0 +1,34 @@
+// Общее форматирование для всех экранов: даты и «когда» в одном виде.
+// Не дублировать в экранах — иначе получатся четыре слегка разных «вчера».
+
+export const DAY = 86_400_000;
+/** Дальше этого срока «N дней назад» превращается в обычную дату. */
+const RELATIVE_DAYS = 30;
+
+/** 1 аккаунт, 2 аккаунта, 5 аккаунтов. */
+export function plural(n: number, one: string, few: string, many: string): string {
+  const m10 = n % 10;
+  const m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return one;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
+  return many;
+}
+
+export function formatDate(ts: number | null): string {
+  return ts ? new Date(ts).toLocaleDateString("ru-RU") : "—";
+}
+
+export function formatLastSeen(ts: number | null, now: number): string {
+  if (!ts) return "никогда";
+  const diff = now - ts;
+  if (diff < 5 * 60_000) return "сейчас";
+  const d = new Date(ts);
+  const time = d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+  const startOfToday = new Date(now).setHours(0, 0, 0, 0);
+  if (ts >= startOfToday) return `сегодня, ${time}`;
+  if (ts >= startOfToday - DAY) return `вчера, ${time}`;
+  const days = Math.floor((startOfToday - ts) / DAY) + 1;
+  if (days < RELATIVE_DAYS) return `${days} ${plural(days, "день", "дня", "дней")} назад`;
+  return d.toLocaleDateString("ru-RU");
+}
+
