@@ -55,7 +55,7 @@ function createHealthCheck({ dataDir, metricsDb, intervalMs, retentionDays, publ
   }
 
   async function sendHealthAlert(down) {
-    if (!authService) { logSelf("error", "Health-check: не задан authService, письмо о недоступности не отправлено"); return; }
+    if (!authService) { logSelf("error", "Health-check: не задан AUTH_SERVICE, письмо о недоступности не отправлено"); return; }
     let admins;
     try {
       const data = await callService(authService, "/internal/users");

@@ -145,8 +145,8 @@ const baseCtx = {
   relayModerationNotification,        // (service, data) — релей уведомлений в Auth
   logSelf,                            // (level, message, meta?)
   recent,                             // (limit) → последние записи своего лога
-  metricsDb,                          // {insertMetricsSnapshot, metricsSnapshotsSince, pruneOldMetrics}
-  health,                             // {state, run, save, schedule}
+  metricsDb: { metricsSnapshotsSince: metricsDb.metricsSnapshotsSince },  // только чтение: снимки пишет health-check
+  health: { state: health.state, run: health.run, save: health.save },    // без schedule: таймер заводит только server.js
   pexelsApiKey: PEXELS_API_KEY,
 };
 
@@ -189,7 +189,8 @@ const server = http.createServer(async (req, res) => {
 
       const ctx = { ...baseCtx, url, path: p, method, admin };
       for (const route of routes) {
-        if (await route.handle(req, res, ctx)) return;
+        // writableEnded: роут мог ответить сам (writeHead/end) и забыть вернуть true.
+        if (await route.handle(req, res, ctx) || res.writableEnded) return;
       }
       return json(res, 404, { error: "not_found" });
     }

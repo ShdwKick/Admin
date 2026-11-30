@@ -74,10 +74,13 @@ async function callService(service, urlPath, { method = "GET", body, timeout = 5
     finally { cacheDrop(service); }
   }
   const hit = useCache ? cacheGet(service, urlPath) : undefined;
-  if (hit) return hit.data;
+  // Копия, а не сам объект из кэша: иначе мутация ответа (сортировка, дописывание)
+  // в одном обработчике отравляла бы кэш всем остальным на 10 секунд, и кэш менял бы
+  // поведение — без него каждый вызов получал свежий объект.
+  if (hit) return structuredClone(hit.data);
   const gen = generation.get(service.id) || 0;
   const data = await fetchService(service, urlPath, { method, body, timeout });
-  if ((generation.get(service.id) || 0) === gen) cacheSet(service, urlPath, data);
+  if ((generation.get(service.id) || 0) === gen) cacheSet(service, urlPath, structuredClone(data));
   return data;
 }
 
@@ -131,7 +134,7 @@ async function relayModerationNotification(service, data) {
 /** Общее для /api/overview (все сервисы разом) и /api/services/:id/stats (один). */
 async function fetchServiceStats(service, { cache } = {}) {
   try {
-    const stats = await callService(service, "/internal/stats", cache === false ? { cache: false } : undefined);
+    const stats = await callService(service, "/internal/stats", { cache });
     // baseUrl уходит фронту не просто справочно: он публичный домен сервиса
     // и так, а вкладкам «Библиотека»/«Модерация» у Puzzle нужен, чтобы
     // достроить абсолютный <img src> — свои /uploads/* сервис отдаёт по
