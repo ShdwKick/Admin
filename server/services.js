@@ -84,6 +84,19 @@ async function callService(service, urlPath, { method = "GET", body, timeout = 5
   return data;
 }
 
+/**
+ * Ошибка ответа сервиса (не 2xx). Статус — отдельным полем: решения («у сервиса
+ * такой ручки нет» при 404) принимаются по нему, а не по тексту сообщения, который
+ * можно менять свободно. Сетевые ошибки и таймаут — обычный Error без status.
+ */
+class UpstreamError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.name = "UpstreamError";
+    this.status = status;
+  }
+}
+
 async function fetchService(service, urlPath, { method, body, timeout }) {
   let res;
   try {
@@ -112,7 +125,7 @@ async function fetchService(service, urlPath, { method, body, timeout }) {
   // сервис вообще прислал 4xx/5xx, терялся.
   if (!res.ok) {
     const detail = data && data.message ? " — " + data.message : (data && data.error ? " (" + data.error + ")" : "");
-    throw new Error(`${service.id}: HTTP ${res.status}${detail}`);
+    throw new UpstreamError(`${service.id}: HTTP ${res.status}${detail}`, res.status);
   }
   return data;
 }
@@ -155,4 +168,4 @@ async function fetchServiceStats(service, { cache } = {}) {
   }
 }
 
-module.exports = { getServices, getAuthService, callService, fetchServiceStats, relayModerationNotification, ADMIN_INTERNAL_KEY };
+module.exports = { UpstreamError, getServices, getAuthService, callService, fetchServiceStats, relayModerationNotification, ADMIN_INTERNAL_KEY };

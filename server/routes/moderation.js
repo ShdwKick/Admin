@@ -23,8 +23,8 @@ function fetchModerationSources(ctx) {
     try {
       return { serviceId: s.id, type, data: await callService(s, `/internal/moderation/${type}`) };
     } catch (e) {
-      // callService кидает Error("<id>: HTTP 404 …") — статуса отдельным полем нет.
-      if (/: HTTP 404\b/.test(e.message)) return { serviceId: s.id, type, missing: true };
+      // Решение — по полю status ошибки (UpstreamError), не по тексту сообщения.
+      if (e.status === 404) return { serviceId: s.id, type, missing: true };
       return { serviceId: s.id, type, error: e.message };
     }
   }));
