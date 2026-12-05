@@ -23,6 +23,7 @@ export default {
         "accent-text": "var(--accent-text)",
         ok: "var(--ok)",
         warn: "var(--warn)",
+        "warn-text": "var(--warn-text)",
         danger: "var(--danger)",
         // Текст и значки опасного на карточке / сплошная заливка кнопки и текст на ней
         // (подбираются под каждую тему, см. tokens.css).

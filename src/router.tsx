@@ -2,7 +2,8 @@ import { Navigate, createBrowserRouter, useParams, useRouteError } from "react-r
 import { EmptyState } from "./components/EmptyState";
 import { Shell } from "./components/Shell";
 import PeopleScreen from "./screens/people/PeopleScreen";
-import type { Overview } from "./lib/types";
+import PulseScreen from "./screens/pulse/PulseScreen";
+import type { Pulse } from "./lib/types";
 
 // Экраны — в задачах 4 и 6–9, страницы сервисов — в 10 и далее. Пока везде
 // заглушка с названием, чтобы меню и маршруты уже можно было проверить.
@@ -39,7 +40,7 @@ function RouteError() {
 }
 
 /**
- * Граница на корне: оболочка сама разбирает /api/overview, и неожиданный ответ
+ * Граница на корне: оболочка сама разбирает /api/pulse, и неожиданный ответ
  * может уронить её саму — без этой границы показалась бы стандартная страница
  * React Router. Меню здесь уже нет, поэтому отдельная страница по центру.
  */
@@ -55,9 +56,9 @@ function RootError() {
  * Таблица маршрутов. Следующие задачи заменяют element у своего пути; пути
  * и их порядок не меняют; новые пути — внутрь маршрута с errorElement. `/` ведёт
  * на Пульс — экран по умолчанию.
- * initial — сводка, уже полученная при проверке доступа (см. App).
+ * initial — пульс, уже полученный при проверке доступа (см. App).
  */
-export function createRouter(initial: Overview) {
+export function createRouter(initial: Pulse) {
   return createBrowserRouter([
     {
       path: "/",
@@ -69,7 +70,7 @@ export function createRouter(initial: Overview) {
         {
           errorElement: <RouteError />,
           children: [
-            { path: "pulse", element: <Placeholder title="Пульс" /> },
+            { path: "pulse", element: <PulseScreen /> },
             { path: "moderation", element: <Placeholder title="Модерация" /> },
             { path: "logs", element: <Placeholder title="Логи" /> },
             { path: "metrics", element: <Placeholder title="Метрики" /> },

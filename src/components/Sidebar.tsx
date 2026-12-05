@@ -3,7 +3,7 @@ import { Lockup } from "./Lockup";
 import { ServiceMark } from "./ServiceMark";
 import { accountUrl, currentUser, logout } from "../lib/auth";
 import { useTheme } from "../lib/theme";
-import { isServiceId, type ServiceSnapshot } from "../lib/types";
+import { isServiceId, type PulseService } from "../lib/types";
 
 // Дела. Порядок — как в меню из дизайн-документа (5.3).
 const TASKS = [
@@ -35,7 +35,7 @@ const svgProps = {
 } as const;
 
 /** Боковое меню: дела сверху, сервисы отдельной группой на тёмной подложке, внизу тема/аккаунт/выход. */
-export function Sidebar({ services }: { services: ServiceSnapshot[] }) {
+export function Sidebar({ services }: { services: PulseService[] }) {
   const [theme, toggleTheme] = useTheme();
   const user = currentUser();
   const who = user?.name || user?.username || "";

@@ -52,7 +52,7 @@ export class HttpError extends Error {
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   // auth.fetch ставит Authorization: Bearer на любой url. Токен браузера
   // обязан уходить только в свой /api/*: чужой origin (напр. baseUrl сервиса
-  // из ServiceSnapshot) или чужой путь — ошибка вызывающего, а не запрос.
+  // из PulseService) или чужой путь — ошибка вызывающего, а не запрос.
   const target = new URL(path, location.origin);
   if (target.origin !== location.origin || !target.pathname.startsWith("/api/")) {
     throw new Error(`api(): путь должен быть своим /api/*, получено «${path}»`);

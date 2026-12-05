@@ -32,6 +32,8 @@
   --ok: #7ddf3c;
   --warn: #ffd447;
   --danger: #ff5c72;
+  /* Текст предупреждения: жёлтый --warn на белом нечитаем, в светлой теме берётся тёмно-янтарный. */
+  --warn-text: #ffd447;
   /* Опасное на карточке: текст/значок, заливка кнопки и текст на заливке.
      Светлый #ff5c72 на тёмной карточке читается, а на белой даёт ~3:1 — в
      светлой теме те же роли получают более тёмный красный. */
@@ -54,6 +56,7 @@
   --danger-text: #b4142f;
   --danger-solid: #c4132f;
   --on-danger: #ffffff;
+  --warn-text: #8a5a00;
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
@@ -66,6 +69,7 @@
     --danger-text: #b4142f;
     --danger-solid: #c4132f;
     --on-danger: #ffffff;
+    --warn-text: #8a5a00;
   }
 }
 

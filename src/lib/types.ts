@@ -15,24 +15,6 @@ export interface AppConfig {
   clientId: string;
 }
 
-/**
- * Снимок одного сервиса из /api/overview (см. fetchServiceStats в
- * server/services.js). id здесь — строка из SERVICES_JSON: в конфиге может
- * оказаться сервис, которого нет среди ServiceId, поэтому сужать через
- * isServiceId, а не приводить типом.
- */
-export interface ServiceSnapshot {
-  id: string;
-  name: string;
-  ok: boolean;
-  /** Только при ok: публичный адрес сервиса. */
-  baseUrl?: string;
-  /** Только при ok: тело /internal/stats сервиса как есть. */
-  stats?: unknown;
-  /** Только при !ok: почему не ответил. */
-  error?: string;
-}
-
 /** Запись собственного лога Админки (server/self-log.js). */
 export interface SelfLogEntry {
   id: number;
@@ -42,10 +24,61 @@ export interface SelfLogEntry {
   meta: Record<string, unknown> | null;
 }
 
-/** GET /api/overview — заодно проверка claim admin: не админу ответ 403. */
-export interface Overview {
-  services: ServiceSnapshot[];
-  self: { logs: SelfLogEntry[] };
+/** Сервис в ответе /api/pulse. id — строка из SERVICES_JSON: сужать через isServiceId, а не приводить типом. */
+export interface PulseService {
+  id: string;
+  name: string;
+  ok: boolean;
+  /** Только при !ok: почему не ответил. */
+  error?: string;
+}
+
+/** Запись ленты /api/pulse: строка лога сервиса (до 20 за последние 24 часа, новее — первыми). */
+export interface FeedEntry {
+  ts: number;
+  serviceId: string;
+  /** Уровень записи лога в нижнем регистре: error / warn / info. */
+  kind: string;
+  text: string;
+}
+
+/** Состояние health-check (то же отдают GET /api/health-check и поле health пульса). */
+export interface HealthState {
+  acknowledged: boolean;
+  acknowledgedBy: string | null;
+  acknowledgedAt: number | null;
+  lastCheckAt: number | null;
+  lastResults: { id: string; name: string; ok: boolean; error: string | null }[];
+  lastAlertSentAt: number | null;
+}
+
+/** Отказ части пульса: сервис мог ответить по статистике (ok: true), а логи или модерация — нет. */
+export interface PulseFailure {
+  serviceId: string;
+  error: string;
+  part: "logs" | "moderation";
+}
+
+/**
+ * GET /api/pulse — заодно проверка claim admin (не админу 403) и источник
+ * меню: services[].id/name/ok и totals.pendingModeration. Его опрашивает
+ * оболочка (Shell), экраны читают через usePulse().
+ */
+export interface Pulse {
+  services: PulseService[];
+  totals: {
+    servicesOk: number;
+    servicesTotal: number;
+    /** Занижено, если очередь части сервисов не ответила (см. failed). */
+    pendingModeration: number;
+    /** Нижняя оценка за 24 часа; занижена при отказе логов. */
+    errorsLast24h: number;
+    /** null — Auth не ответил или поля нет. Остальные поля всегда числа. */
+    users: number | null;
+  };
+  feed: FeedEntry[];
+  health: HealthState;
+  failed: PulseFailure[];
 }
 
 /** Аккаунт из GET /api/users (Auth /internal/users). Время — мс; null — «никогда». */
