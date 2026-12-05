@@ -15,7 +15,7 @@ export interface AppConfig {
   clientId: string;
 }
 
-/** Запись собственного лога Админки (server/self-log.js). */
+/** Запись собственного лога Админки (server/self-log.js). Пока без потребителей: понадобится экрану «Логи» (задача 7). */
 export interface SelfLogEntry {
   id: number;
   ts: number;

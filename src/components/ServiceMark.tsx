@@ -1,4 +1,4 @@
-import type { ServiceId } from "../lib/types";
+import { isServiceId, type ServiceId } from "../lib/types";
 
 // Контур пламени знака семьи (общий с локапом): здесь он залит цветом сервиса, а не градиентом сирени.
 export const FLAME_PATH =
@@ -16,4 +16,13 @@ export function ServiceMark({ id, className = "" }: { id: ServiceId; className?:
       <path fillRule="evenodd" d={FLAME_PATH} />
     </svg>
   );
+}
+
+/**
+ * Знак сервиса по произвольному id из SERVICES_JSON: у незнакомого (нет среди пяти
+ * семейных) — пустое место того же размера, чтобы строки не ехали. inline-block:
+ * у обычного span размеры игнорируются (в отличие от svg).
+ */
+export function ServiceMarkSlot({ id }: { id: string }) {
+  return isServiceId(id) ? <ServiceMark id={id} /> : <span aria-hidden="true" className="inline-block h-[1.25em] w-[1.25em] flex-none" />;
 }

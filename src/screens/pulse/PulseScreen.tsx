@@ -4,7 +4,8 @@ import { usePulse } from "../../components/Shell";
 import { Button } from "../../components/ui/button";
 import { Feed } from "./Feed";
 import { HealthBanner } from "./HealthBanner";
-import { Mark, card, sectionTitle } from "./shared";
+import { ServiceMarkSlot } from "../../components/ServiceMark";
+import { card, sectionTitle } from "./shared";
 import { formatDateTime } from "../../lib/format";
 import { cn } from "../../lib/utils";
 import type { Pulse, PulseFailure } from "../../lib/types";
@@ -64,7 +65,7 @@ function Tiles({ pulse }: { pulse: Pulse }) {
       <StatTile
         label="Сервисы отвечают"
         value={`${totals.servicesOk}/${totals.servicesTotal}`}
-        tone={down.length ? "danger" : "ok"}
+        tone={totals.servicesTotal === 0 ? "warn" : down.length ? "danger" : "ok"}
         hint={totals.servicesTotal === 0 ? "сервисы не настроены" : down.length ? `не отвечает: ${names(pulse, down.map(s => s.id))}` : "все на связи"}
       />
       <StatTile
@@ -125,7 +126,7 @@ function ServiceList({ pulse }: { pulse: Pulse }) {
           return (
             <li key={s.id} className="flex flex-col gap-0.5 px-4 py-2 text-[13px]">
               <div className="flex items-center gap-2.5">
-                <span className="text-[15px]"><Mark id={s.id} /></span>
+                <span className="text-[15px]"><ServiceMarkSlot id={s.id} /></span>
                 <span className="min-w-0 flex-1 truncate font-medium text-ink" title={s.name}>{s.name}</span>
                 <span className={cn("flex items-center gap-1.5 text-xs", state.cls)}>
                   <span aria-hidden="true" className="text-[9px]">{state.dot}</span>

@@ -28,17 +28,18 @@ export function HealthBanner() {
     if (busy) return; // кнопки не disabled (иначе пропадает фокус с клавиатуры), поэтому повтор гасим здесь
     setBusy(kind);
     try {
-      const state = await api<HealthState>(path, init);
-      setHealth(state); // сразу: полный пульс придёт следом
+      // Подставляем ответ сразу; Shell не даст запоздавшему пульсу его затереть (healthEpoch).
+      setHealth(await api<HealthState>(path, init));
       if (done) toast("success", done);
-      await refresh();
     } catch (e) {
       if (e instanceof AuthRequiredError) login().catch(err => toast("error", `Не удалось перейти ко входу: ${errorMessage(err)}`));
       else if (e instanceof ForbiddenError) onForbidden();
       else toast("error", `Не получилось: ${errorMessage(e)}`);
+      return;
     } finally {
-      setBusy(null);
+      setBusy(null); // занятость — только на время самого POST, не на обновление пульса (оно может идти до 5 с)
     }
+    void refresh(); // не отклоняется; о сбое скажет usePoll
   };
   const toggleAck = () =>
     act("ack", "/api/health-check/acknowledge", {
@@ -61,8 +62,8 @@ export function HealthBanner() {
 
   const tone = {
     danger: "border-danger-solid bg-[color-mix(in_srgb,var(--danger-solid)_10%,var(--card-bg))] text-danger-text",
-    known: "border-warn-text bg-[color-mix(in_srgb,var(--warn-text)_10%,var(--card-bg))] text-warn-text",
-    stale: "border-warn-text bg-[color-mix(in_srgb,var(--warn-text)_10%,var(--card-bg))] text-warn-text",
+    known: "border-warn-solid bg-[color-mix(in_srgb,var(--warn-solid)_10%,var(--card-bg))] text-warn-text",
+    stale: "border-warn-solid bg-[color-mix(in_srgb,var(--warn-solid)_10%,var(--card-bg))] text-warn-text",
   };
 
   return (
@@ -76,7 +77,7 @@ export function HealthBanner() {
       <div className="flex items-center gap-2">
         {ackLabel && (
           <Button size="sm" variant={banner?.tone === "danger" ? "danger" : "outline"} onClick={() => void toggleAck()} aria-disabled={busy !== null} className="aria-disabled:opacity-45">
-            {ackLabel}
+            {busy === "ack" ? "Сохраняю…" : ackLabel}
           </Button>
         )}
         <Button size="sm" onClick={() => void run()} aria-disabled={busy !== null} className="aria-disabled:opacity-45">

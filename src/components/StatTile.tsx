@@ -27,7 +27,7 @@ const VALUE_TONE: Record<StatTone, string> = {
 const FRAME_TONE: Record<StatTone, string> = {
   neutral: "border-card-border",
   ok: "border-card-border",
-  warn: "border-warn-text",
+  warn: "border-warn-solid",
   danger: "border-danger-solid",
 };
 

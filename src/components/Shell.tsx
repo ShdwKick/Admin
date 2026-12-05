@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 import { Outlet } from "react-router-dom";
 import { Sidebar } from "./Sidebar";
 import { ForbiddenGate } from "../screens/Gate";
@@ -49,12 +49,20 @@ export function Shell({ initial }: { initial: Pulse }) {
 function LiveShell({ initial, onForbidden }: { initial: Pulse; onForbidden: () => void }) {
   const [pulse, setPulse] = useState(initial);
   const [updatedAt, setUpdatedAt] = useState(() => Date.now());
+  // Сколько раз health подставлялся ответом на действие (setHealth). Пульс, начатый
+  // ДО такой подстановки, содержит более старый health, чем ответ POST, и не должен
+  // его затирать: иначе баннер на время (до 30 с) откатывается к тому, что человек
+  // только что отменил. Ответ действия новее любого пульса, начатого раньше него.
+  const healthEpoch = useRef(0);
 
   // Первый пульс App уже получил (он же была проверкой claim admin).
   const refresh = usePoll(
     async () => {
       try {
-        setPulse(await api<Pulse>("/api/pulse"));
+        const startedAt = healthEpoch.current;
+        const next = await api<Pulse>("/api/pulse");
+        // Остальное (сервисы, счётчики, лента) из такого пульса годится; чужой health — нет.
+        setPulse(p => (healthEpoch.current === startedAt ? next : { ...next, health: p.health }));
         setUpdatedAt(Date.now());
       } catch (e) {
         if (e instanceof ForbiddenError) return onForbidden();
@@ -65,7 +73,10 @@ function LiveShell({ initial, onForbidden }: { initial: Pulse; onForbidden: () =
     { immediate: false },
   );
 
-  const setHealth = useCallback((health: HealthState) => setPulse(p => ({ ...p, health })), []);
+  const setHealth = useCallback((health: HealthState) => {
+    healthEpoch.current += 1;
+    setPulse(p => ({ ...p, health }));
+  }, []);
   const value = useMemo(
     () => ({ pulse, updatedAt, refresh, setHealth, onForbidden }),
     [pulse, updatedAt, refresh, setHealth, onForbidden],

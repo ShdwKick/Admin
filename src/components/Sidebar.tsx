@@ -1,9 +1,9 @@
 import { NavLink } from "react-router-dom";
 import { Lockup } from "./Lockup";
-import { ServiceMark } from "./ServiceMark";
+import { ServiceMarkSlot } from "./ServiceMark";
 import { accountUrl, currentUser, logout } from "../lib/auth";
 import { useTheme } from "../lib/theme";
-import { isServiceId, type PulseService } from "../lib/types";
+import type { PulseService } from "../lib/types";
 
 // Дела. Порядок — как в меню из дизайн-документа (5.3).
 const TASKS = [
@@ -63,7 +63,7 @@ export function Sidebar({ services }: { services: PulseService[] }) {
         {services.length === 0 && <div className="px-3 py-1 text-sm text-ink-dim">Пока нет</div>}
         {services.map(s => (
           <NavLink key={s.id} to={`/services/${encodeURIComponent(s.id)}`} className={navClass}>
-            {isServiceId(s.id) ? <ServiceMark id={s.id} /> : <span className="h-[1.25em] w-[1.25em] flex-none" />}
+            <ServiceMarkSlot id={s.id} />
             <span className="truncate">{s.name}</span>
             {!s.ok && <span className="ml-auto text-xs text-danger" title={s.error}>не отвечает</span>}
           </NavLink>
