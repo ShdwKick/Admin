@@ -85,15 +85,24 @@ async function callService(service, urlPath, { method = "GET", body, timeout = 5
 }
 
 async function fetchService(service, urlPath, { method, body, timeout }) {
-  const res = await fetch(service.baseUrl + urlPath, {
-    method,
-    headers: {
-      "X-Admin-Key": ADMIN_INTERNAL_KEY,
-      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
-    },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(timeout),
-  });
+  let res;
+  try {
+    res = await fetch(service.baseUrl + urlPath, {
+      method,
+      headers: {
+        "X-Admin-Key": ADMIN_INTERNAL_KEY,
+        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(timeout),
+    });
+  } catch (e) {
+    // Голое «fetch failed» из undici ничего не говорит: причина лежит в e.cause
+    // (ECONNREFUSED, ENOTFOUND…), а таймаут приходит без имени сервиса. Сводные
+    // ручки показывают этот текст в failed — по нему владелец должен понять, что чинить.
+    const reason = e.name === "TimeoutError" ? `нет ответа за ${timeout / 1000} с (таймаут)` : (e.cause && (e.cause.code || e.cause.message)) || e.message;
+    throw new Error(`${service.id}: ${reason}`);
+  }
   const text = await res.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch { /* сервис ответил не JSON-ом */ }

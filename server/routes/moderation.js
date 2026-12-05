@@ -1,10 +1,43 @@
 "use strict";
-/** Модерация загруженных фото, загрузок в комнату и пользовательских категорий (/api/services/:id/moderation/*). */
+/**
+ * Модерация загруженных фото, загрузок в комнату и пользовательских категорий:
+ * действия над одним сервисом (/api/services/:id/moderation/*) и сводка очередей
+ * всех сервисов (/api/moderation).
+ */
 const { json, readJsonBody } = require("../http");
+const { QUEUE_TYPES, buildQueues } = require("../aggregate");
+
+/**
+ * Веер по очередям модерации: каждый сервис × каждый из трёх типов, всё
+ * параллельно. 404 — сервис такой очереди не ведёт (модерация есть не у
+ * всех), это не отказ: источник помечается missing и в failed не попадает.
+ * Остальные ошибки (сеть, 403, таймаут) остаются внутри источника.
+ * Слияние — buildQueues в aggregate.js.
+ * @returns {Promise<Array<{serviceId: string, type: string, data?: any, error?: string, missing?: boolean}>>}
+ */
+function fetchModerationSources(ctx) {
+  const { services: serviceList, callService } = ctx;
+  const jobs = [];
+  for (const s of serviceList) for (const type of QUEUE_TYPES) jobs.push([s, type]);
+  return Promise.all(jobs.map(async ([s, type]) => {
+    try {
+      return { serviceId: s.id, type, data: await callService(s, `/internal/moderation/${type}`) };
+    } catch (e) {
+      // callService кидает Error("<id>: HTTP 404 …") — статуса отдельным полем нет.
+      if (/: HTTP 404\b/.test(e.message)) return { serviceId: s.id, type, missing: true };
+      return { serviceId: s.id, type, error: e.message };
+    }
+  }));
+}
 
 /** @returns {Promise<boolean>} true, если маршрут обработан (json() возвращает true). */
 async function handle(req, res, ctx) {
   const { path: p, method, admin, services, callService, relayModerationNotification, logSelf } = ctx;
+
+  // Сводка: очереди всех сервисов, у которых они есть. Отказ одного — в failed, ответ 200.
+  if (p === "/api/moderation" && method === "GET") {
+    return json(res, 200, buildQueues(await fetchModerationSources(ctx)));
+  }
 
   // Модерация загруженных пользователями фото (см. Puzzle server.js
   // /internal/moderation/*, план «Модерация загруженных фото»).
@@ -136,4 +169,4 @@ async function handle(req, res, ctx) {
   return false;
 }
 
-module.exports = { handle };
+module.exports = { handle, fetchModerationSources };
