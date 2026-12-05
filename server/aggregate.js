@@ -129,9 +129,16 @@ function countErrorsSince(sources, since) {
 }
 
 /**
- * Лента событий для «Пульса»: свежие записи логов всех сервисов, новее —
- * первыми. kind — уровень записи ("error" | "warn" | "info" и т.д., как
- * есть, в нижнем регистре), text — её сообщение.
+ * Лента событий для «Пульса»: только warn и error из логов всех сервисов,
+ * новее — первыми. kind — уровень записи в нижнем регистре, text — её сообщение.
+ * Отбор по уровню идёт ДО отсечения по limit (так устроен mergeLogs): иначе 20
+ * свежих info закрыли бы собой все предупреждения и ошибки.
+ *
+ * Поступлений в модерацию в ленте нет — сознательно. Две из трёх очередей
+ * (photos, room-uploads) отдают элементы без даты (id, title, imageUrl), датировать
+ * их нельзя, не меняя /internal/* чужого сервиса, а это запрещено ограничением
+ * сильнее требования «ленты с модерацией». Не «доделывать» ленту без правки
+ * тех ручек. Число ожидающих несёт totals.pendingModeration.
  *
  * @param {Array<{serviceId: string, logs?: any, error?: string}>} sources
  * @param {{limit?: number}} [opts] по умолчанию 20
@@ -139,7 +146,7 @@ function countErrorsSince(sources, since) {
  */
 function buildFeed(sources, opts = {}) {
   const limit = opts.limit === undefined ? 20 : opts.limit;
-  return mergeLogs(sources, { limit }).entries.map(e => ({ ts: e.ts, serviceId: e.serviceId, kind: e.level.toLowerCase(), text: e.message }));
+  return mergeLogs(sources, { limit, level: ["error", "warn"] }).entries.map(e => ({ ts: e.ts, serviceId: e.serviceId, kind: e.level.toLowerCase(), text: e.message }));
 }
 
 /**
