@@ -120,11 +120,11 @@ if (!/^[\x21-\x7e]+$/.test(ADMIN_INTERNAL_KEY)) {
 
 const SERVICES = getServices();
 if (!SERVICES.length) console.error("[!] SERVICES_JSON пуст — обзору и логам показывать нечего.");
-// "admin" — serviceId собственного лога админки в /api/logs и /api/pulse. Сервис с
-// таким же id смешался бы с ним в одной ленте без возможности различить — не поднимаемся.
+// "admin" — serviceId собственного лога админки в /api/logs и /api/pulse. Сервис с таким
+// же id смешался бы с ним в одной ленте. Не падаем: панель при этом работает целиком, двусмысленна
+// только лента логов — logs.js исключает такой сервис из веера логов и показывает его в failed.
 if (SERVICES.some(s => s.id === "admin")) {
   console.error('В SERVICES_JSON есть сервис с id "admin" — этот id занят собственным логом Admin в сводных ручках. Переименуйте сервис.');
-  process.exit(1);
 }
 const AUTH_SERVICE = getAuthService();
 if (!AUTH_SERVICE) console.error("[!] В SERVICES_JSON нет сервиса с id \"auth\" — управление пользователями работать не будет.");

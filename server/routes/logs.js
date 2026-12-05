@@ -6,7 +6,7 @@ const { mergeLogs } = require("../aggregate");
 // Сколько записей сервис отдаёт максимум: он хранит последние 1000 (см. aggregate.js).
 const SERVICE_LOG_CAP = 1000;
 const DEFAULT_LIMIT = 200;
-const ADMIN_ID = "admin"; // serviceId собственного лога; сервис с таким id в SERVICES_JSON server.js не пускает
+const ADMIN_ID = "admin"; // serviceId собственного лога; сервис с таким id из SERVICES_JSON в веер логов не попадает (см. fetchLogSources)
 
 /**
  * Веер по /internal/logs. Каждый отказ (сеть, 403, 404, не JSON, таймаут)
@@ -26,7 +26,7 @@ async function fetchLogSources(ctx, { since, limit, ids = null } = {}) {
   const query = qs.toString() ? "?" + qs : "";
   const want = id => !ids || ids.includes(id);
 
-  const sources = await Promise.all(serviceList.filter(s => want(s.id)).map(async s => {
+  const sources = await Promise.all(serviceList.filter(s => want(s.id) && s.id !== ADMIN_ID).map(async s => {
     try {
       const data = await callService(s, "/internal/logs" + query);
       return { serviceId: s.id, logs: data && data.logs };
@@ -34,9 +34,16 @@ async function fetchLogSources(ctx, { since, limit, ids = null } = {}) {
       return { serviceId: s.id, error: e.message };
     }
   }));
-  if (want(ADMIN_ID)) // recent() отдаёт старые первыми, остальные источники — новее-первыми; разворачиваем,
-  // чтобы при равных ts порядок записей админки был тем же, что у сервисов.
-  sources.push({ serviceId: ADMIN_ID, logs: recent(limit === undefined ? DEFAULT_LIMIT : limit).reverse() });
+  if (want(ADMIN_ID)) {
+    // recent() отдаёт старые первыми (копию буфера), остальные источники — новее-первыми;
+    // разворачиваем, чтобы при равных ts порядок записей админки был тем же, что у сервисов.
+    sources.push({ serviceId: ADMIN_ID, logs: recent(limit === undefined ? DEFAULT_LIMIT : limit).reverse() });
+    // Сервис с id "admin" в SERVICES_JSON смешался бы с собственным логом: из веера логов
+    // он исключён (выше) и показан здесь отказом; в пульсе/модерации/обзоре участвует как обычно.
+    if (serviceList.some(s => s.id === ADMIN_ID)) {
+      sources.push({ serviceId: ADMIN_ID, error: 'id "admin" занят собственным логом админки, логи сервиса с таким id не показываются — переименуйте его в SERVICES_JSON' });
+    }
+  }
   // Запрошенный id, которого нет среди сервисов, — не молчим, а сообщаем.
   for (const id of ids || []) {
     if (id !== ADMIN_ID && !serviceList.some(s => s.id === id)) sources.push({ serviceId: id, error: "неизвестный сервис" });
