@@ -6,7 +6,7 @@ const { mergeLogs } = require("../aggregate");
 // Сколько записей сервис отдаёт максимум: он хранит последние 1000 (см. aggregate.js).
 const SERVICE_LOG_CAP = 1000;
 const DEFAULT_LIMIT = 200;
-const ADMIN_ID = "admin";
+const ADMIN_ID = "admin"; // serviceId собственного лога; сервис с таким id в SERVICES_JSON server.js не пускает
 
 /**
  * Веер по /internal/logs. Каждый отказ (сеть, 403, 404, не JSON, таймаут)
@@ -34,7 +34,9 @@ async function fetchLogSources(ctx, { since, limit, ids = null } = {}) {
       return { serviceId: s.id, error: e.message };
     }
   }));
-  if (want(ADMIN_ID)) sources.push({ serviceId: ADMIN_ID, logs: recent(limit === undefined ? DEFAULT_LIMIT : limit) });
+  if (want(ADMIN_ID)) // recent() отдаёт старые первыми, остальные источники — новее-первыми; разворачиваем,
+  // чтобы при равных ts порядок записей админки был тем же, что у сервисов.
+  sources.push({ serviceId: ADMIN_ID, logs: recent(limit === undefined ? DEFAULT_LIMIT : limit).reverse() });
   // Запрошенный id, которого нет среди сервисов, — не молчим, а сообщаем.
   for (const id of ids || []) {
     if (id !== ADMIN_ID && !serviceList.some(s => s.id === id)) sources.push({ serviceId: id, error: "неизвестный сервис" });

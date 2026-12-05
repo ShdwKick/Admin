@@ -12,7 +12,7 @@ const LOG_FETCH_LIMIT = 1000; // всё, что сервис хранит (см.
 
 /** @returns {Promise<boolean>} true, если маршрут обработан (json() возвращает true). */
 async function handle(req, res, ctx) {
-  const { path: p, method, services, fetchServiceStats, recent, health } = ctx;
+  const { path: p, method, services, authService, fetchServiceStats, recent, health } = ctx;
 
   // Сводка по всем сервисам разом — параллельно, каждый может упасть отдельно.
   if (p === "/api/overview" && method === "GET") {
@@ -35,7 +35,7 @@ async function handle(req, res, ctx) {
       fetchModerationSources(ctx),
     ]);
     const mod = buildQueues(modSources);
-    const auth = results.find(r => r.id === "auth" && r.ok && r.stats);
+    const auth = authService && results.find(r => r.id === authService.id && r.ok && r.stats);
     const failed = [
       ...logFailures(logSources).map(f => ({ ...f, part: "logs" })),
       ...mod.failed.map(f => ({ serviceId: f.serviceId, error: f.error, part: "moderation" })),

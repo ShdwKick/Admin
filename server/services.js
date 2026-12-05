@@ -98,7 +98,7 @@ class UpstreamError extends Error {
 }
 
 async function fetchService(service, urlPath, { method, body, timeout }) {
-  let res;
+  let res, text;
   try {
     res = await fetch(service.baseUrl + urlPath, {
       method,
@@ -109,6 +109,9 @@ async function fetchService(service, urlPath, { method, body, timeout }) {
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(timeout),
     });
+    // Чтение тела — под тем же try: сервис мог отдать заголовки и зависнуть на теле,
+    // таймаут тогда срабатывает здесь и тоже должен получить имя сервиса.
+    text = await res.text();
   } catch (e) {
     // Голое «fetch failed» из undici ничего не говорит: причина лежит в e.cause
     // (ECONNREFUSED, ENOTFOUND…), а таймаут приходит без имени сервиса. Сводные
@@ -116,7 +119,6 @@ async function fetchService(service, urlPath, { method, body, timeout }) {
     const reason = e.name === "TimeoutError" ? `нет ответа за ${timeout / 1000} с (таймаут)` : (e.cause && (e.cause.code || e.cause.message)) || e.message;
     throw new Error(`${service.id}: ${reason}`);
   }
-  const text = await res.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch { /* сервис ответил не JSON-ом */ }
   // data.message — человекочитаемая причина (напр. «фильм используется в N
