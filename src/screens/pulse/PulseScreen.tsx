@@ -68,12 +68,15 @@ function Tiles({ pulse }: { pulse: Pulse }) {
         tone={totals.servicesTotal === 0 ? "warn" : down.length ? "danger" : "ok"}
         hint={totals.servicesTotal === 0 ? "сервисы не настроены" : down.length ? `не отвечает: ${names(pulse, down.map(s => s.id))}` : "все на связи"}
       />
+      {/* Число — все элементы очередей, включая отклонённые заявки (они остаются в очереди): так же считает
+          собственная статистика Puzzle (Puzzle/server.js:2472). Не «исправлять» здесь на одни ожидающие —
+          число разошлётся со статистикой сервиса. Поэтому и подпись «в очередях», а не «ждут решения». */}
       <StatTile
         label="На модерации"
         value={totals.pendingModeration}
         to="/moderation"
         tone={modFailed.length ? "warn" : "neutral"}
-        hint={modFailed.length ? `очередь не получена (${names(pulse, modFailed)}): число занижено` : totals.pendingModeration === 0 ? "очередь пуста" : "ждут решения"}
+        hint={modFailed.length ? `очередь не получена (${names(pulse, modFailed)}): число занижено` : totals.pendingModeration === 0 ? "очередь пуста" : "в очередях"}
       />
       <StatTile
         label="Ошибок за сутки"

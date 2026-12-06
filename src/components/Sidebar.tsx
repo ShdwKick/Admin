@@ -35,7 +35,9 @@ const svgProps = {
 } as const;
 
 /**
- * Число ждущих решения у пункта «Модерация». Если очередь части сервисов не получена, число
+ * Число элементов в очередях у пункта «Модерация» — включая отклонённые заявки, которые остаются в очереди:
+ * так считает и статистика самого Puzzle (Puzzle/server.js:2472); «исправлять» на одни ожидающие нельзя —
+ * число разойдётся со статистикой сервиса. Подпись поэтому «в очередях», не «ждут решения». Если очередь части сервисов не получена, число
  * занижено: «6+» (и «?», когда известных нет вовсе) — смысл несёт знак «+», а не цвет.
  */
 function PendingBadge({ n, incomplete }: { n: number; incomplete: boolean }) {
@@ -43,7 +45,7 @@ function PendingBadge({ n, incomplete }: { n: number; incomplete: boolean }) {
   const text = incomplete ? (n === 0 ? "?" : `${n}+`) : String(n);
   const full = incomplete
     ? `${n === 0 ? "Неизвестно" : `Не меньше ${n}`}: очередь части сервисов не получена`
-    : `${n} на модерации`;
+    : `${n} в очередях модерации`;
   return (
     <span
       className={`ml-auto rounded-full border px-2 text-[11px] leading-[18px] ${incomplete ? "border-warn-solid text-warn-text" : "border-card-border text-accent-text"}`}

@@ -102,6 +102,7 @@ function LiveShell({ initial, onForbidden }: { initial: Pulse; onForbidden: () =
     healthEpoch.current += 1;
     setPulse(p => ({ ...p, health }));
   }, []);
+  // Число — все элементы очередей, включая отклонённые (Puzzle/server.js:2472): сдвигаем только там, где элемент точно ушёл из очереди.
   const adjustPending = useCallback((delta: number) => {
     pendingEpoch.current += 1;
     setPulse(p => ({ ...p, totals: { ...p.totals, pendingModeration: Math.max(0, p.totals.pendingModeration + delta) } }));
