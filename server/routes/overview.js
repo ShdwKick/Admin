@@ -41,7 +41,13 @@ async function handle(req, res, ctx) {
       ...mod.failed.map(f => ({ serviceId: f.serviceId, error: f.error, part: "moderation" })),
     ];
     return json(res, 200, {
-      services: results.map(r => r.ok ? { id: r.id, name: r.name, ok: true } : { id: r.id, name: r.name, ok: false, error: r.error }),
+      // baseUrl — публичный домен сервиса (см. fetchServiceStats): экран «Модерация» строит
+      // из него <img src> для относительных /uploads/*, не делая второго веера запросов.
+      // Берётся из конфигурации по индексу (results идёт в порядке services), а не из
+      // результата: у недоступного по статистике сервиса его там нет, а картинки он может отдавать.
+      services: results.map((r, i) => r.ok
+        ? { id: r.id, name: r.name, ok: true, baseUrl: services[i].baseUrl }
+        : { id: r.id, name: r.name, ok: false, baseUrl: services[i].baseUrl, error: r.error }),
       totals: {
         servicesOk: results.filter(r => r.ok).length,
         servicesTotal: results.length,
