@@ -69,7 +69,10 @@ function LogsLive({ onForbidden }: { onForbidden: () => void }) {
   }, [pulse.services]);
   // Выбранный сервис, пропавший из списка, остался бы в запросе без кнопки, которой его снять.
   const { keepServices } = filters;
-  useEffect(() => keepServices(services.map(x => x.id)), [services, keepServices]);
+  useEffect(() => {
+    // Пустой пульс — «ещё не знаем», а не «сервисов нет»: «Админка» в списке есть всегда, так что проверять надо сам пульс.
+    if (pulse.services.length > 0) keepServices(services.map(x => x.id));
+  }, [services, pulse.services.length, keepServices]);
   const nameOf = (id: string) => services.find(s => s.id === id)?.name ?? id;
   // В плашке отказа имя берём из конфига: отказ относится к сервису, а не к логу Админки.
   const failedName = (id: string) => pulse.services.find(s => s.id === id)?.name ?? nameOf(id);

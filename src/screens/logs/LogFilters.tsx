@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { ServiceMarkSlot } from "../../components/ServiceMark";
 import { Button } from "../../components/ui/button";
 import { DAY } from "../../lib/format";
@@ -72,6 +72,11 @@ export function useLogFilters() {
   const [{ auto, ms: intervalMs }, setAutoState] = useState(readAuto);
   // Запись в хранилище — следствие состояния, а не часть обновления: пара всегда свежая.
   useEffect(() => saveAuto(auto, intervalMs), [auto, intervalMs]);
+  /** Убрать из выбора сервисы, которых больше нет в списке (пропали из конфига). Пустой список — не данные, а «ещё не знаем»: выбор не трогаем. */
+  const keepServices = useCallback((ids: string[]) => {
+    if (ids.length === 0) return;
+    setQuery(q => (q.picked.every(id => ids.includes(id)) ? q : { ...q, picked: q.picked.filter(id => ids.includes(id)) }));
+  }, []);
   return {
     query,
     auto,
@@ -83,8 +88,7 @@ export function useLogFilters() {
     reset: () => setQuery(EMPTY),
     setAuto: (a: boolean) => setAutoState(s => ({ ...s, auto: a })),
     setIntervalMs: (ms: number) => setAutoState(s => ({ ...s, ms })),
-    /** Убрать из выбора сервисы, которых больше нет в списке (пропали из конфига). */
-    keepServices: (ids: string[]) => setQuery(q => (q.picked.every(id => ids.includes(id)) ? q : { ...q, picked: q.picked.filter(id => ids.includes(id)) })),
+    keepServices,
   };
 }
 
