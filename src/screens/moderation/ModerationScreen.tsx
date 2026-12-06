@@ -13,7 +13,7 @@ import { useRowActions } from "./actions";
 import { useAsk } from "./AskDialog";
 import { PhotoDialog } from "./PhotoDialog";
 import { QueueSection, type Scope } from "./QueueSection";
-import { str, toRows, type Row } from "./items";
+import { countUnreadable, findItem, toRows, type Row } from "./items";
 
 const REFRESH_MS = 30_000;
 /** Логины меняются редко: список аккаунтов перечитываем не чаще раза в минуту и только когда в очереди встретился неизвестный id. */
@@ -56,6 +56,7 @@ function ModerationLive({ onForbidden }: { onForbidden: () => void }) {
   const [busy, setBusyState] = useState<Set<string>>(() => new Set());
   const [refreshing, setRefreshing] = useState(false);
   const loaded = useRef(false);
+  const dataRef = useRef<Loaded | null>(null); // свежие данные для removeRow: он должен ответить сразу, а не через setState
   const usersAt = useRef(0);
   const [ask, askDialog] = useAsk();
 
@@ -79,7 +80,9 @@ function ModerationLive({ onForbidden }: { onForbidden: () => void }) {
       await loadUsers(queues);
       if (epoch.current !== started) { listStale.current = true; return; }
       listStale.current = false;
-      setData({ queues, failed, at: Date.now() });
+      const fresh = { queues, failed, at: Date.now() };
+      dataRef.current = fresh;
+      setData(fresh);
       setLoadError(null);
       loaded.current = true;
     } catch (e) {
@@ -131,14 +134,23 @@ function ModerationLive({ onForbidden }: { onForbidden: () => void }) {
     onForbidden,
     setBusy,
     touch: () => { epoch.current += 1; },
-    removeRow: row => setData(d => d && {
-      ...d,
-      queues: d.queues.map(q => (q.serviceId === row.serviceId && q.type === row.type ? { ...q, items: q.items.filter(i => str(i.id) !== row.id) } : q)),
-    }),
-    setNotForKids: (row, value) => setData(d => d && {
-      ...d,
-      queues: d.queues.map(q => (q.serviceId === row.serviceId && q.type === row.type ? { ...q, items: q.items.map(i => (str(i.id) === row.id ? { ...i, notForKids: value } : i)) } : q)),
-    }),
+    removeRow: row => {
+      const cur = dataRef.current;
+      const item = cur && findItem(cur.queues, row);
+      if (!cur || !item) return false;
+      const next = { ...cur, queues: cur.queues.map(q => (q.serviceId === row.serviceId && q.type === row.type ? { ...q, items: q.items.filter(i => i !== item) } : q)) };
+      dataRef.current = next;
+      setData(next);
+      return true;
+    },
+    setNotForKids: (row, value) => {
+      const cur = dataRef.current;
+      const item = cur && findItem(cur.queues, row);
+      if (!cur || !item) return;
+      const next = { ...cur, queues: cur.queues.map(q => (q.serviceId === row.serviceId && q.type === row.type ? { ...q, items: q.items.map(i => (i === item ? { ...i, notForKids: value } : i)) } : q)) };
+      dataRef.current = next;
+      setData(next);
+    },
     adjustPending,
     settle,
   });
@@ -226,6 +238,7 @@ function ModerationLive({ onForbidden }: { onForbidden: () => void }) {
             type={t}
             rows={rowsByType(t)}
             scope={scopeOf(t)}
+            unreadable={countUnreadable(queues, t, selected)}
             nameOf={nameOf}
             baseUrlOf={baseUrlOf}
             users={users}

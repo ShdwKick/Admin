@@ -112,7 +112,11 @@ export interface UserRecord {
 
 // ───────────────────────── Модерация ─────────────────────────
 
-/** Три очереди, которые сервис может вести (порядок разделов на экране). */
+/**
+ * Три очереди, которые сервис может вести (порядок разделов на экране). Список дублирует
+ * QUEUE_TYPES в server/aggregate.js: появится четвёртый тип — править оба места, иначе меню
+ * его посчитает, а экран молча отфильтрует.
+ */
 export const QUEUE_TYPES = ["room-uploads", "photos", "categories"] as const;
 export type QueueType = (typeof QUEUE_TYPES)[number];
 

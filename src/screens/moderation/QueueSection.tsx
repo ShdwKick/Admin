@@ -174,7 +174,7 @@ function columnsFor(type: QueueType, c: Ctx): DataColumn<Row>[] {
  * Один раздел: свой заголовок, счёт, таблица и набор действий. «Пусто» и «этого
  * у сервиса нет» и «не удалось спросить» — три разных вида, не путать.
  */
-export function QueueSection({ type, rows, scope, ...ctx }: { type: QueueType; rows: Row[]; scope: Scope } & Ctx) {
+export function QueueSection({ type, rows, scope, unreadable, ...ctx }: { type: QueueType; rows: Row[]; scope: Scope; /** Элементов, которые сервис прислал в непонятной форме: в числе меню они есть, строк из них нет. */ unreadable: number } & Ctx) {
   const info = TYPE_INFO[type];
   const { nameOf, baseUrlOf, users, busy, onAct, onOpen } = ctx;
   const columns = useMemo(
@@ -205,6 +205,11 @@ export function QueueSection({ type, rows, scope, ...ctx }: { type: QueueType; r
         {partial && (
           <span className="text-[12px] text-warn-text">
             <span aria-hidden="true">◆ </span>очередь не получена у: {scope.failed.map(f => f.name).join(", ")}, число неполное
+          </span>
+        )}
+        {unreadable > 0 && (
+          <span className="text-[12px] text-warn-text">
+            <span aria-hidden="true">◆ </span>{unreadable} {plural(unreadable, "элемент", "элемента", "элементов")} в неожиданной форме не показано, но в числе меню учтено
           </span>
         )}
         <span className="basis-full text-[11.5px] text-ink-dim">{info.hint}</span>

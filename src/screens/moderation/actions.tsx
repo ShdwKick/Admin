@@ -15,7 +15,8 @@ export interface ActionHost {
   setBusy: (key: string, on: boolean) => void;
   /** Экран меняет очереди действием: запоздавший ответ списка, начатый раньше, показывать нельзя. */
   touch: () => void;
-  removeRow: (row: Row) => void;
+  /** true — строка действительно была в данных и убрана. */
+  removeRow: (row: Row) => boolean;
   setNotForKids: (row: Row, value: boolean) => void;
   /** Сдвинуть счётчик в меню сразу (одобрили → −1). */
   adjustPending: (delta: number) => void;
@@ -26,7 +27,7 @@ export interface ActionHost {
 const post = (body: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 /** Запрос и слова тоста по действию. null вместо запроса — человек передумал в диалоге. */
-async function plan(act: Act, row: Row, host: ActionHost): Promise<{ request: () => Promise<unknown>; done: (res: unknown) => string; leavesQueue: boolean } | null> {
+async function plan(act: Act, row: Row, host: ActionHost): Promise<{ request: () => Promise<unknown>; apply?: (res: unknown) => void; done: (res: unknown) => string; leavesQueue: boolean } | null> {
   const title = rowTitle(row);
   const name = `«${title}»`;
   const svc = encodeURIComponent(row.serviceId);
@@ -89,13 +90,12 @@ async function plan(act: Act, row: Row, host: ActionHost): Promise<{ request: ()
 
     case "notForKids": {
       const next = row.item.notForKids !== true;
+      const confirmed = (res: unknown) => (typeof (res as { notForKids?: unknown } | null)?.notForKids === "boolean" ? (res as { notForKids: boolean }).notForKids : next);
       return {
         request: () => api<{ notForKids?: unknown }>(`/api/services/${svc}/puzzles/${id}/not-for-kids`, post({ notForKids: next })),
-        done: res => {
-          const v = typeof (res as { notForKids?: unknown } | null)?.notForKids === "boolean" ? (res as { notForKids: boolean }).notForKids : next;
-          host.setNotForKids(row, v);
-          return v ? `${name}: пометка «не для детей» поставлена` : `${name}: пометка «не для детей» снята`;
-        },
+        // Подтверждённое сервисом значение (иначе то, что просили).
+        apply: res => host.setNotForKids(row, confirmed(res)),
+        done: res => (confirmed(res) ? `${name}: пометка «не для детей» поставлена` : `${name}: пометка «не для детей» снята`),
         leavesQueue: false,
       };
     }
@@ -169,10 +169,9 @@ export function useRowActions(host: ActionHost): (act: Act, row: Row) => Promise
     try {
       const res = await p.request();
       h.touch();
-      if (p.leavesQueue) {
-        h.removeRow(row);
-        h.adjustPending(-1);
-      }
+      p.apply?.(res);
+      // Число двигаем только если строка и правда была в данных: иначе бейдж ушёл бы ниже суммы строк.
+      if (p.leavesQueue && h.removeRow(row)) h.adjustPending(-1);
       toast("success", p.done(res));
     } catch (e) {
       h.touch();

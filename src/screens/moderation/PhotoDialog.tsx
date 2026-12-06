@@ -37,6 +37,8 @@ export function PhotoDialog({ row, baseUrl, serviceName, users, busy, opener, on
 }) {
   // Закрыли действием: следом открывается подтверждение, и фокус надо оставить ему, а не миниатюре.
   const acted = useRef(false);
+  // Тип «категории» диалога фото не открывает (у раздела нет миниатюры); отбиваем, а не рисуем «Забанить» по пустому ownerUserId.
+  if (row?.type === "categories") row = null;
   return (
     <Dialog open={row !== null} onOpenChange={open => { if (!open) onClose(); }}>
       {row && (
@@ -66,7 +68,7 @@ function PhotoBody({ row, baseUrl, serviceName, users, busy, onClose, onAct, ret
   const login = loginOf(users, owner);
   const consentAt = ms(item.consentAt);
   const createdAt = ms(item.createdAt);
-  const pending = item.moderationStatus === "pending";
+  const decidable = type === "room-uploads" || item.moderationStatus === "pending";
   const kids = item.notForKids === true;
   const content = useRef<HTMLDivElement>(null);
 
@@ -110,9 +112,9 @@ function PhotoBody({ row, baseUrl, serviceName, users, busy, onClose, onAct, ret
 
       <DialogFooter className="flex-wrap">
         <Button variant="ghost" className="mr-auto" onClick={onClose}>Закрыть</Button>
-        {photos && pending && <Button variant="primary" disabled={busy} onClick={() => onAct("approve")}>Одобрить</Button>}
-        {(type === "room-uploads" || pending) && <Button disabled={busy} onClick={() => onAct("reject")}>Отклонить</Button>}
-        {type === "room-uploads" && <Button variant="primary" disabled={busy} onClick={() => onAct("approve")}>Одобрить</Button>}
+        {/* Порядок как в строке и в старом диалоге: «Одобрить» первым у обеих очередей (у загрузки в комнату оно без подтверждения). */}
+        {decidable && <Button variant="primary" disabled={busy} onClick={() => onAct("approve")}>Одобрить</Button>}
+        {decidable && <Button disabled={busy} onClick={() => onAct("reject")}>Отклонить</Button>}
         {photos && <Button disabled={busy} onClick={() => onAct("notForKids")}>{kids ? "✔ Не для детей: снять" : "Не для детей"}</Button>}
         {photos && <Button variant="danger" disabled={busy} onClick={() => onAct("delete")}>Удалить…</Button>}
         <Button variant="danger" disabled={busy} onClick={() => onAct("ban")}>Забанить…</Button>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../components/ui/dialog";
@@ -33,6 +33,8 @@ export function useAsk(): [Ask, ReactNode] {
   const [current, setCurrent] = useState<Pending | null>(null);
   const ref = useRef<Pending | null>(null);
   const nextId = useRef(1);
+  // Кто был в фокусе, когда спросили (кнопка строки): сюда фокус вернётся при закрытии — у Radix-диалога без Trigger сам он уходит на body.
+  const opener = useRef<HTMLElement | null>(null);
 
   const finish = useCallback((p: Pending, value: string | null) => {
     if (ref.current === p) { ref.current = null; setCurrent(null); }
@@ -41,6 +43,7 @@ export function useAsk(): [Ask, ReactNode] {
 
   const ask = useCallback<Ask>(options => new Promise(resolve => {
     ref.current?.resolve(null);
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const p: Pending = { ...options, id: nextId.current++, resolve };
     ref.current = p;
     setCurrent(p);
@@ -51,16 +54,16 @@ export function useAsk(): [Ask, ReactNode] {
 
   const node = (
     <Dialog open={current !== null} onOpenChange={open => { if (!open && current) finish(current, null); }}>
-      {current && <AskBody key={current.id} opts={current} onDone={v => finish(current, v)} />}
+      {current && <AskBody key={current.id} opts={current} opener={opener} onDone={v => finish(current, v)} />}
     </Dialog>
   );
   return [ask, node];
 }
 
-function AskBody({ opts, onDone }: { opts: AskOptions; onDone: (value: string | null) => void }) {
+function AskBody({ opts, opener, onDone }: { opts: AskOptions; opener: RefObject<HTMLElement | null>; onDone: (value: string | null) => void }) {
   const [value, setValue] = useState(opts.initial ?? "");
   return (
-    <DialogContent>
+    <DialogContent onCloseAutoFocus={e => { e.preventDefault(); if (opener.current?.isConnected) opener.current.focus(); }}>
       <DialogHeader>
         <DialogTitle>{opts.title}</DialogTitle>
         <DialogDescription asChild>

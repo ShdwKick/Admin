@@ -59,6 +59,24 @@ export function toRows(queues: ModerationQueue[]): Row[] {
   return rows;
 }
 
+/**
+ * Элементы очереди, которые экран показать не может (не объект): сервер их в число считает
+ * (`items.length`), а строки из них не получится, поэтому раздел помечает их отдельно.
+ */
+export function countUnreadable(queues: ModerationQueue[], type: QueueType, serviceId: string | null): number {
+  let n = 0;
+  for (const q of queues) {
+    if (q.type !== type || (serviceId !== null && q.serviceId !== serviceId)) continue;
+    n += q.items.filter(i => i === null || typeof i !== "object").length;
+  }
+  return n;
+}
+
+/** Элемент строки в текущих данных — по ключу строки (id у разных элементов может совпасть). */
+export function findItem(queues: ModerationQueue[], row: Row): QueueItem | undefined {
+  return toRows(queues).find(r => r.key === row.key)?.item;
+}
+
 export function rowTitle(r: Row): string {
   return str(r.type === "categories" ? r.item.name : r.item.title) || "без названия";
 }
