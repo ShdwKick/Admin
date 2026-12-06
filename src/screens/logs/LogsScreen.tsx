@@ -67,6 +67,9 @@ function LogsLive({ onForbidden }: { onForbidden: () => void }) {
     list.push({ id: "admin", name: "Админка" });
     return list;
   }, [pulse.services]);
+  // Выбранный сервис, пропавший из списка, остался бы в запросе без кнопки, которой его снять.
+  const { keepServices } = filters;
+  useEffect(() => keepServices(services.map(x => x.id)), [services, keepServices]);
   const nameOf = (id: string) => services.find(s => s.id === id)?.name ?? id;
   // В плашке отказа имя берём из конфига: отказ относится к сервису, а не к логу Админки.
   const failedName = (id: string) => pulse.services.find(s => s.id === id)?.name ?? nameOf(id);
@@ -178,7 +181,7 @@ function LogsLive({ onForbidden }: { onForbidden: () => void }) {
   } else {
     body = (
       <div aria-busy={switching} className={cn(switching && "opacity-60")}>
-        {stale && <p role="status" className="m-0 border-b border-card-border px-4 py-2 text-xs text-warn-text">◆ Не удалось обновить: список показан для прежних фильтров.</p>}
+        {stale && <p role="status" className="m-0 border-b border-card-border px-4 py-2 text-xs text-warn-text"><span aria-hidden="true">◆ </span>Не удалось обновить: список показан для прежних фильтров.</p>}
         <DataTable
           label="Сводный лог"
           columns={columns}
@@ -186,8 +189,9 @@ function LogsLive({ onForbidden }: { onForbidden: () => void }) {
           getRowId={r => r.rowId}
           rowClassName={r => LEVEL_VIEW[r.level.toLowerCase()]?.row}
           empty={
-            failed.length > 0 && !filtered
-              ? <EmptyState kind="error" title="Записей нет" text="Часть сервисов не ответила (см. выше), в полученных логах записей нет." />
+            failed.length > 0
+              ? <EmptyState kind={filtered ? "empty" : "error"} title="Записей нет" text={filtered ? "Часть сервисов не ответила (см. плашку выше), их записей здесь нет — дело может быть не в фильтрах." : "Часть сервисов не ответила (см. плашку выше), в полученных логах записей нет."}
+                  action={filtered ? { label: "Сбросить фильтры", onClick: filters.reset } : undefined} />
               : <EmptyState kind="empty" title="Записей нет" text={filtered ? "Под эти фильтры ничего не попало. Записи могли выйти за окно в 1000 последних у сервиса." : "Логи пусты."}
                   action={filtered ? { label: "Сбросить фильтры", onClick: filters.reset } : undefined} />
           }
@@ -205,7 +209,7 @@ function LogsLive({ onForbidden }: { onForbidden: () => void }) {
       </div>
 
       {failed.length > 0 && (
-        <section role="alert" aria-label="Сервисы без логов" className="rounded-xl border border-warn-solid px-4 py-2.5 text-[13px]">
+        <section role="status" aria-label="Сервисы без логов" className="rounded-xl border border-warn-solid px-4 py-2.5 text-[13px]">
           <p className="m-0 font-medium text-warn-text">
             <span aria-hidden="true" className="mr-1.5 text-[10px]">◆</span>
             Записей {failed.length === 1 ? "этого источника" : "этих источников"} в списке нет — логи не получены ({failed.length}):
@@ -225,7 +229,7 @@ function LogsLive({ onForbidden }: { onForbidden: () => void }) {
       <div className="overflow-hidden rounded-2xl border border-card-border bg-card">
         <LogFilters filters={filters} services={services} refreshing={refreshing} onRefresh={() => void onRefresh()}>
           <p className="m-0 text-[11.5px] text-ink-dim">
-            {data ? `${n} ${plural(n, "запись", "записи", "записей")}${n >= LIMIT ? ` (показаны последние ${LIMIT})` : ""}. ` : ""}
+            {data && data.key === key ? `${n} ${plural(n, "запись", "записи", "записей")}${n >= LIMIT ? ` (достигнут предел показа — ${LIMIT} последних)` : ""}. ` : ""}
             Это не полная история: каждый сервис хранит только последние 1000 записей и не отбирает их по уровню, поэтому за долгий период и при фильтре по уровню старые записи могли уже выпасть.
           </p>
         </LogFilters>

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ServiceMarkSlot } from "../../components/ServiceMark";
 import { Button } from "../../components/ui/button";
 import { DAY } from "../../lib/format";
@@ -70,6 +70,8 @@ function saveAuto(auto: boolean, ms: number) {
 export function useLogFilters() {
   const [query, setQuery] = useState<LogQuery>(EMPTY);
   const [{ auto, ms: intervalMs }, setAutoState] = useState(readAuto);
+  // Запись в хранилище — следствие состояния, а не часть обновления: пара всегда свежая.
+  useEffect(() => saveAuto(auto, intervalMs), [auto, intervalMs]);
   return {
     query,
     auto,
@@ -79,8 +81,10 @@ export function useLogFilters() {
     setPicked: (picked: string[]) => setQuery(q => ({ ...q, picked })),
     toggleService: (id: string) => setQuery(q => ({ ...q, picked: q.picked.includes(id) ? q.picked.filter(x => x !== id) : [...q.picked, id] })),
     reset: () => setQuery(EMPTY),
-    setAuto: (a: boolean) => { saveAuto(a, intervalMs); setAutoState({ auto: a, ms: intervalMs }); },
-    setIntervalMs: (ms: number) => { saveAuto(auto, ms); setAutoState({ auto, ms }); },
+    setAuto: (a: boolean) => setAutoState(s => ({ ...s, auto: a })),
+    setIntervalMs: (ms: number) => setAutoState(s => ({ ...s, ms })),
+    /** Убрать из выбора сервисы, которых больше нет в списке (пропали из конфига). */
+    keepServices: (ids: string[]) => setQuery(q => (q.picked.every(id => ids.includes(id)) ? q : { ...q, picked: q.picked.filter(id => ids.includes(id)) })),
   };
 }
 

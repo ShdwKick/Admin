@@ -61,17 +61,20 @@ export function usePoll(
   // Летящий вызов живёт вне эффекта: при смене интервала или переключении auto
   // эффект пересоздаётся, а запрос ещё в пути — новый тик не должен стартовать поверх него.
   const inflightRef = useRef<Promise<boolean> | null>(null);
+  // Состояние защиты целиком вне эффекта, рядом с inflightRef: иначе после пересоздания
+  // эффекта тик новой копии и run() старой читали бы разные «failing»/«manualJoined» —
+  // кнопка на летящем запросе осталась бы без тоста, а серия сбоев тостила бы заново.
+  const failingRef = useRef(false); // идёт серия сбоев: тост уже показан
+  const manualJoinedRef = useRef(false); // к летящему вызову присоединилась кнопка
 
   useEffect(() => {
     let timer: ReturnType<typeof setInterval> | undefined;
     let stopped = false;
-    let failing = false; // идёт серия сбоев: тост уже показан
-    let manualJoined = false; // к летящему вызову присоединилась кнопка
 
     const run = async (): Promise<boolean> => {
       try {
         await fnRef.current();
-        failing = false;
+        failingRef.current = false;
         return true;
       } catch (e) {
         if (e instanceof AuthRequiredError) {
@@ -81,21 +84,21 @@ export function usePoll(
           return false;
         }
         console.error("poll:", e);
-        if (!failing || manualJoined) toast("error", `Не удалось обновить данные: ${errorMessage(e)}`);
-        failing = true;
+        if (!failingRef.current || manualJoinedRef.current) toast("error", `Не удалось обновить данные: ${errorMessage(e)}`);
+        failingRef.current = true;
         return false;
       }
     };
     const tick = (manual: boolean): Promise<boolean> => {
       if (stopped) return Promise.resolve(false);
       if (inflightRef.current) {
-        if (manual) manualJoined = true;
+        if (manual) manualJoinedRef.current = true;
         return inflightRef.current;
       }
-      manualJoined = manual;
+      manualJoinedRef.current = manual;
       const p: Promise<boolean> = run().finally(() => {
         if (inflightRef.current === p) inflightRef.current = null;
-        manualJoined = false;
+        manualJoinedRef.current = false;
       });
       inflightRef.current = p;
       return p;
