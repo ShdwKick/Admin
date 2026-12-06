@@ -34,8 +34,29 @@ const svgProps = {
   "aria-hidden": true,
 } as const;
 
+/**
+ * Число ждущих решения у пункта «Модерация». Если очередь части сервисов не получена, число
+ * занижено: «6+» (и «?», когда известных нет вовсе) — смысл несёт знак «+», а не цвет.
+ */
+function PendingBadge({ n, incomplete }: { n: number; incomplete: boolean }) {
+  if (n === 0 && !incomplete) return null;
+  const text = incomplete ? (n === 0 ? "?" : `${n}+`) : String(n);
+  const full = incomplete
+    ? `${n === 0 ? "Неизвестно" : `Не меньше ${n}`}: очередь части сервисов не получена`
+    : `${n} на модерации`;
+  return (
+    <span
+      className={`ml-auto rounded-full border px-2 text-[11px] leading-[18px] ${incomplete ? "border-warn-solid text-warn-text" : "border-card-border text-accent-text"}`}
+      title={full}
+    >
+      <span aria-hidden="true">{text}</span>
+      <span className="sr-only">{full}</span>
+    </span>
+  );
+}
+
 /** Боковое меню: дела сверху, сервисы отдельной группой на тёмной подложке, внизу тема/аккаунт/выход. */
-export function Sidebar({ services }: { services: PulseService[] }) {
+export function Sidebar({ services, pending, pendingIncomplete }: { services: PulseService[]; pending: number; pendingIncomplete: boolean }) {
   const [theme, toggleTheme] = useTheme();
   const user = currentUser();
   const who = user?.name || user?.username || "";
@@ -50,6 +71,7 @@ export function Sidebar({ services }: { services: PulseService[] }) {
         {TASKS.map(t => (
           <NavLink key={t.to} to={t.to} className={navClass}>
             {t.label}
+            {t.to === "/moderation" && <PendingBadge n={pending} incomplete={pendingIncomplete} />}
           </NavLink>
         ))}
       </nav>

@@ -45,6 +45,8 @@ export interface PulseService {
   id: string;
   name: string;
   ok: boolean;
+  /** Публичный домен сервиса без хвостового «/» (пустая строка, если не задан): из него строится <img src> для относительных /uploads/*. */
+  baseUrl: string;
   /** Только при !ok: почему не ответил. */
   error?: string;
 }
@@ -106,4 +108,63 @@ export interface UserRecord {
   disabled: boolean;
   admin: boolean;
   lastSeen: number | null;
+}
+
+// ───────────────────────── Модерация ─────────────────────────
+
+/** Три очереди, которые сервис может вести (порядок разделов на экране). */
+export const QUEUE_TYPES = ["room-uploads", "photos", "categories"] as const;
+export type QueueType = (typeof QUEUE_TYPES)[number];
+
+/**
+ * Элемент очереди — ответ сервиса как есть, формы у нас нет: поля может не быть,
+ * а у чужого сервиса и иметь другой тип. Поэтому всё необязательно и читается через
+ * проверку типа (см. screens/moderation/items.ts).
+ */
+export interface QueueItem {
+  id?: unknown;
+  title?: unknown;
+  imageUrl?: unknown;
+  ownerUserId?: unknown;
+  uploadDevice?: unknown;
+  roomId?: unknown;
+  roomTitle?: unknown;
+  createdAt?: unknown;
+  consentAt?: unknown;
+  /** Фото: заявка на публикацию (pending / rejected). */
+  moderationStatus?: unknown;
+  moderationReason?: unknown;
+  categoryId?: unknown;
+  categoryName?: unknown;
+  /** pending — автор предложил свою категорию, она ещё ждёт одобрения. */
+  categoryStatus?: unknown;
+  notForKids?: unknown;
+  /** Категория. */
+  name?: unknown;
+  slug?: unknown;
+  createdBy?: unknown;
+}
+
+/** Очередь одного типа у одного сервиса: есть у каждого сервиса, ответившего 200 (items может быть пустым). */
+export interface ModerationQueue {
+  type: QueueType;
+  serviceId: string;
+  items: QueueItem[];
+}
+
+/** Одна и та же ошибка по нескольким типам схлопнута в запись: types — каких именно очередей она касается. */
+export interface ModerationFailure {
+  serviceId: string;
+  error: string;
+  types: string[];
+}
+
+/**
+ * GET /api/moderation. Сервис, ответивший 404 («такой очереди у меня нет»), не
+ * попадает ни в queues, ни в failed: «нет очереди» узнаётся по отсутствию. Список
+ * сервисов здесь не приходит — он в /api/pulse.
+ */
+export interface ModerationResponse {
+  queues: ModerationQueue[];
+  failed: ModerationFailure[];
 }
