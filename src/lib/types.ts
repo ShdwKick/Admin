@@ -15,13 +15,29 @@ export interface AppConfig {
   clientId: string;
 }
 
-/** Запись собственного лога Админки (server/self-log.js). Пока без потребителей: понадобится экрану «Логи» (задача 7). */
-export interface SelfLogEntry {
-  id: number;
+/**
+ * Запись сводного лога (GET /api/logs): строка лога сервиса или собственного лога
+ * Админки (serviceId "admin"). Сервер нормализует: нет уровня → "info", нет meta →
+ * null, нечисловой ts → 0. Уровень остаётся строкой: сервис вправе отдать и свой («debug»).
+ */
+export interface LogEntry {
   ts: number;
-  level: "info" | "warn" | "error";
+  level: string;
   message: string;
-  meta: Record<string, unknown> | null;
+  meta: unknown;
+  serviceId: string;
+}
+
+/** Источник, чьих записей в сводном логе нет (отказ, таймаут, неверная форма ответа, коллизия id «admin»). */
+export interface LogFailure {
+  serviceId: string;
+  error: string;
+}
+
+/** GET /api/logs — записи по убыванию ts; отказ сервиса приходит в failed, ответ при этом 200. */
+export interface LogsResponse {
+  entries: LogEntry[];
+  failed: LogFailure[];
 }
 
 /** Сервис в ответе /api/pulse. id — строка из SERVICES_JSON: сужать через isServiceId, а не приводить типом. */

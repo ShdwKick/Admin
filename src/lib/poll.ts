@@ -7,6 +7,9 @@ interface PollOptions {
   /** Первый вызов сразу при монтировании. false — первый раз через intervalMs
    *  (когда данные для первого кадра экран уже получил сам). */
   immediate?: boolean;
+  /** false — таймера и слежения за видимостью вкладки нет, живёт только refresh()
+   *  (экран с переключателем «Автообновление»). По умолчанию true. */
+  auto?: boolean;
 }
 
 /**
@@ -50,15 +53,17 @@ interface PollOptions {
 export function usePoll(
   fn: () => Promise<void> | void,
   intervalMs: number,
-  { immediate = true }: PollOptions = {},
+  { immediate = true, auto = true }: PollOptions = {},
 ): () => Promise<boolean> {
   const fnRef = useRef(fn);
   fnRef.current = fn;
   const tickRef = useRef<(manual: boolean) => Promise<boolean>>(async () => false);
+  // Летящий вызов живёт вне эффекта: при смене интервала или переключении auto
+  // эффект пересоздаётся, а запрос ещё в пути — новый тик не должен стартовать поверх него.
+  const inflightRef = useRef<Promise<boolean> | null>(null);
 
   useEffect(() => {
     let timer: ReturnType<typeof setInterval> | undefined;
-    let inflight: Promise<boolean> | null = null;
     let stopped = false;
     let failing = false; // идёт серия сбоев: тост уже показан
     let manualJoined = false; // к летящему вызову присоединилась кнопка
@@ -83,13 +88,17 @@ export function usePoll(
     };
     const tick = (manual: boolean): Promise<boolean> => {
       if (stopped) return Promise.resolve(false);
-      if (inflight) {
+      if (inflightRef.current) {
         if (manual) manualJoined = true;
-        return inflight;
+        return inflightRef.current;
       }
       manualJoined = manual;
-      inflight = run().finally(() => { inflight = null; manualJoined = false; });
-      return inflight;
+      const p: Promise<boolean> = run().finally(() => {
+        if (inflightRef.current === p) inflightRef.current = null;
+        manualJoined = false;
+      });
+      inflightRef.current = p;
+      return p;
     };
     tickRef.current = tick;
 
@@ -110,10 +119,10 @@ export function usePoll(
       }
     };
 
-    document.addEventListener("visibilitychange", onVisibility);
+    if (auto) document.addEventListener("visibilitychange", onVisibility);
     if (!document.hidden) {
       if (immediate) void tick(false);
-      start();
+      if (auto) start();
     }
     return () => {
       stopped = true;
@@ -121,7 +130,7 @@ export function usePoll(
       tickRef.current = async () => false;
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [intervalMs, immediate]);
+  }, [intervalMs, immediate, auto]);
 
   return useCallback(() => tickRef.current(true), []);
 }
