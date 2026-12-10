@@ -62,7 +62,7 @@ function columnsFor(type: QueueType, c: Ctx): DataColumn<Row>[] {
     value: r => rowTitle(r),
     sort: "text",
     cell: r => (
-      <div className="min-w-[9rem] max-w-[16rem] [overflow-wrap:anywhere]">
+      <div className="min-w-[8rem] max-w-[16rem] [overflow-wrap:anywhere]">
         {rowTitle(r)}
         {r.item.notForKids === true && <span className="ml-1.5 whitespace-nowrap rounded border border-card-border px-1 text-[10.5px] text-ink-dim" title="Пометка «не для детей»">не для детей</span>}
       </div>
@@ -98,13 +98,15 @@ function columnsFor(type: QueueType, c: Ctx): DataColumn<Row>[] {
   const room: DataColumn<Row> = {
     id: "room",
     header: "Комната",
-    cell: r => <span className="block min-w-[5rem] max-w-[14rem] text-[12.5px] [overflow-wrap:anywhere]">{str(r.item.roomTitle) || "—"}</span>,
+    cell: r => <span className="block min-w-[4rem] max-w-[14rem] text-[12.5px] [overflow-wrap:anywhere]">{str(r.item.roomTitle) || "—"}</span>,
   };
 
   const actions: DataColumn<Row> = {
     id: "actions",
     header: "Действия",
     hideHeader: true,
+    // Решения — смысл экрана: на узком окне кнопки не должны уезжать за край карточки.
+    stickyRight: true,
     cell: r => {
       const busy = c.busy.has(r.key) || !r.id;
       const name = rowTitle(r);
@@ -141,7 +143,7 @@ function columnsFor(type: QueueType, c: Ctx): DataColumn<Row>[] {
       return [
         thumb,
         title,
-        { id: "category", header: "Категория", cell: r => <span className="block min-w-[5rem] max-w-[14rem] text-[12.5px] [overflow-wrap:anywhere]"><ProposedCategory name={r.item.categoryName} status={r.item.categoryStatus} /></span> },
+        { id: "category", header: "Категория", cell: r => <span className="block min-w-[4rem] max-w-[14rem] text-[12.5px] [overflow-wrap:anywhere]"><ProposedCategory name={r.item.categoryName} status={r.item.categoryStatus} /></span> },
         uploader,
         room,
         {
@@ -150,7 +152,7 @@ function columnsFor(type: QueueType, c: Ctx): DataColumn<Row>[] {
           cell: r => (
             <div>
               <StatusBadge status={r.item.moderationStatus} />
-              {str(r.item.moderationReason) && <div className="mt-0.5 min-w-[7rem] max-w-[11rem] [overflow-wrap:anywhere] text-[11px] text-ink-dim">{str(r.item.moderationReason)}</div>}
+              {str(r.item.moderationReason) && <div className="mt-0.5 min-w-[6rem] max-w-[8rem] [overflow-wrap:anywhere] text-[11px] text-ink-dim">{str(r.item.moderationReason)}</div>}
             </div>
           ),
         },

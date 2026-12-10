@@ -37,11 +37,18 @@ export interface DataColumn<T> {
   hideHeader?: boolean;
   /** Что нарисовать в ячейке. */
   cell: (row: T) => ReactNode;
+  /**
+   * Прижать колонку к правому краю карточки при горизонтальной прокрутке: действия не должны
+   * уезжать из виду на узком окне. Колонка получает непрозрачный фон и тень слева.
+   */
+  stickyRight?: boolean;
   /** Значение для сортировки. Без него колонка не сортируется. */
   value?: (row: T) => string | number;
   /** Как сравнивать value: «text» — по алфавиту без учёта регистра, «number» — по величине. */
   sort?: "text" | "number";
 }
+
+const STICKY = "sticky right-0 z-[1] bg-card shadow-[-10px_0_8px_-8px_rgba(0,0,0,0.3)]";
 
 const SORT_FN = { text: "text", number: "basic" } as const;
 
@@ -103,6 +110,7 @@ export function DataTable<T extends RowData>({ columns, rows, getRowId, label, i
                 return (
                   <TableHead
                     key={header.id}
+                    className={columns.find(c => c.id === header.column.id)?.stickyRight ? STICKY : undefined}
                     aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : canSort ? "none" : undefined}
                   >
                     {header.isPlaceholder ? null : canSort ? (
@@ -133,7 +141,7 @@ export function DataTable<T extends RowData>({ columns, rows, getRowId, label, i
           {bodyRows.map(row => (
             <TableRow key={row.id} className={rowClassName?.(row.original)}>
               {row.getAllCells().map(cell => (
-                <TableCell key={cell.id}>
+                <TableCell key={cell.id} className={columns.find(c => c.id === cell.column.id)?.stickyRight ? STICKY : undefined}>
                   <table.FlexRender cell={cell} />
                 </TableCell>
               ))}
