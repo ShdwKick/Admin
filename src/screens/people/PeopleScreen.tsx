@@ -187,7 +187,7 @@ function PeopleLive({ onForbidden }: { onForbidden: () => void }) {
         value: u => u.username ?? "",
         sort: "text",
         cell: u => (
-          <div className="flex max-w-[15rem] items-center gap-2.5">
+          <div className="flex min-w-[10rem] max-w-[15rem] items-center gap-2.5">
             <span className="grid h-[26px] w-[26px] flex-none place-items-center rounded-lg bg-[color-mix(in_srgb,var(--flame-tip)_18%,transparent)] text-[11px] font-semibold text-accent-text" aria-hidden="true">
               {(u.username ?? "").charAt(0).toUpperCase() || "?"}
             </span>
@@ -326,7 +326,7 @@ function PeopleLive({ onForbidden }: { onForbidden: () => void }) {
 
   return (
     <div className="overflow-hidden rounded-2xl border border-card-border bg-card">
-      <div className="flex items-center gap-3 border-b border-[color-mix(in_srgb,var(--flame-tip)_14%,transparent)] px-4 py-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[color-mix(in_srgb,var(--flame-tip)_14%,transparent)] px-4 py-3">
         <div>
           <h1 className="m-0 text-base font-semibold text-ink">Люди</h1>
           <div className="text-[11.5px] text-ink-dim">{users === null ? "…" : summary}</div>

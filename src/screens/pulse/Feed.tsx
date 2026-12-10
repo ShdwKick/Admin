@@ -12,15 +12,22 @@ const LEVEL: Record<string, { word: string; cls: string }> = {
   info: { word: "инфо", cls: "border-card-border text-ink-dim" },
 };
 
+// Ширина карточки, с которой строка помещается в одну линию: метаданные (знак, сервис, уровень, время ≈ 21rem)
+// плюс не меньше ~16rem на сообщение. Уже — сообщение уходит на вторую строку целиком, а не выдавливается
+// в колонку из одной буквы. Меряем по карточке (container query), а не по окну: ширину ей задают и меню, и соседняя колонка.
+// Классы ниже записаны целиком: Tailwind ищет их в исходнике как есть, из кусков (`${WIDE}:flex-1`) утилита не родится.
+
 function FeedRow({ entry, now, serviceName }: { entry: FeedEntry; now: number; serviceName: string }) {
   const level = LEVEL[entry.kind] ?? { word: entry.kind, cls: LEVEL.info.cls };
   return (
-    <li className="flex items-start gap-2.5 px-4 py-2 text-[13px]">
-      <span className="mt-0.5 text-[15px]"><ServiceMarkSlot id={entry.serviceId} /></span>
+    // Метаданные — flex-none: их ширина известна и не отдаётся. Сообщение растёт и сужается (min-w-0), а когда
+    // и этого мало, переносится на свою строку: в DOM сообщение стоит перед временем (так читается), order-last уводит его вниз только в узкой карточке.
+    <li className="flex flex-wrap items-start gap-x-2.5 gap-y-1 px-4 py-2 text-[13px]">
+      <span className="mt-0.5 flex-none text-[15px]"><ServiceMarkSlot id={entry.serviceId} /></span>
       <span className="w-20 flex-none truncate font-medium text-ink" title={serviceName}>{serviceName}</span>
       <span className={cn("mt-px w-[7.5rem] flex-none rounded border px-1.5 text-center text-[11px] leading-[18px]", level.cls)}>{level.word}</span>
-      <span className="min-w-0 flex-1 break-words text-ink" title={entry.text}>{entry.text}</span>
-      <time className="flex-none whitespace-nowrap text-xs text-ink-dim" dateTime={new Date(entry.ts).toISOString()} title={formatDateTime(entry.ts)}>
+      <span className="order-last min-w-0 basis-full break-words text-ink [@container(min-width:40rem)]:order-none [@container(min-width:40rem)]:flex-1 [@container(min-width:40rem)]:basis-0" title={entry.text}>{entry.text}</span>
+      <time className="ml-auto flex-none whitespace-nowrap text-xs text-ink-dim" dateTime={new Date(entry.ts).toISOString()} title={formatDateTime(entry.ts)}>
         {formatLastSeen(entry.ts, now)}
       </time>
     </li>
@@ -63,8 +70,9 @@ export function Feed({ pulse }: { pulse: Pulse }) {
   }
 
   return (
-    <section aria-label="Предупреждения и ошибки" className={card}>
-      <div className="flex items-baseline justify-between border-b border-card-border px-4 py-2.5">
+    <section aria-label="Предупреждения и ошибки" className={cn(card, "[container-type:inline-size]")}>
+      {/* gap-x: заголовок и подпись не слипаются, когда оба в одной строке, и остаётся зазор, когда подпись переносится. */}
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-b border-card-border px-4 py-2.5">
         <h2 className={sectionTitle}>Предупреждения и ошибки</h2>
         <span className="text-xs text-ink-dim">
           {n > 0 ? `последние ${n} ${plural(n, "запись", "записи", "записей")} за 24 часа` : "за 24 часа"}

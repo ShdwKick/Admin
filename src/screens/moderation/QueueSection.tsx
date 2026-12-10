@@ -62,9 +62,9 @@ function columnsFor(type: QueueType, c: Ctx): DataColumn<Row>[] {
     value: r => rowTitle(r),
     sort: "text",
     cell: r => (
-      <div className="min-w-0 max-w-[16rem] break-words">
+      <div className="min-w-[9rem] max-w-[16rem] [overflow-wrap:anywhere]">
         {rowTitle(r)}
-        {r.item.notForKids === true && <span className="ml-1.5 rounded border border-card-border px-1 text-[10.5px] text-ink-dim" title="Пометка «не для детей»">не для детей</span>}
+        {r.item.notForKids === true && <span className="ml-1.5 whitespace-nowrap rounded border border-card-border px-1 text-[10.5px] text-ink-dim" title="Пометка «не для детей»">не для детей</span>}
       </div>
     ),
   };
@@ -98,7 +98,7 @@ function columnsFor(type: QueueType, c: Ctx): DataColumn<Row>[] {
   const room: DataColumn<Row> = {
     id: "room",
     header: "Комната",
-    cell: r => <span className="break-words text-[12.5px]">{str(r.item.roomTitle) || "—"}</span>,
+    cell: r => <span className="block min-w-[5rem] max-w-[14rem] text-[12.5px] [overflow-wrap:anywhere]">{str(r.item.roomTitle) || "—"}</span>,
   };
 
   const actions: DataColumn<Row> = {
@@ -141,7 +141,7 @@ function columnsFor(type: QueueType, c: Ctx): DataColumn<Row>[] {
       return [
         thumb,
         title,
-        { id: "category", header: "Категория", cell: r => <span className="text-[12.5px]"><ProposedCategory name={r.item.categoryName} status={r.item.categoryStatus} /></span> },
+        { id: "category", header: "Категория", cell: r => <span className="block min-w-[5rem] max-w-[14rem] text-[12.5px] [overflow-wrap:anywhere]"><ProposedCategory name={r.item.categoryName} status={r.item.categoryStatus} /></span> },
         uploader,
         room,
         {
@@ -150,7 +150,7 @@ function columnsFor(type: QueueType, c: Ctx): DataColumn<Row>[] {
           cell: r => (
             <div>
               <StatusBadge status={r.item.moderationStatus} />
-              {str(r.item.moderationReason) && <div className="mt-0.5 max-w-[11rem] break-words text-[11px] text-ink-dim">{str(r.item.moderationReason)}</div>}
+              {str(r.item.moderationReason) && <div className="mt-0.5 min-w-[7rem] max-w-[11rem] [overflow-wrap:anywhere] text-[11px] text-ink-dim">{str(r.item.moderationReason)}</div>}
             </div>
           ),
         },

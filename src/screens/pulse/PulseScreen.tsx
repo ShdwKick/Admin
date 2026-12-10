@@ -27,8 +27,10 @@ export default function PulseScreen() {
   };
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-4">
-      <div className="flex items-baseline gap-3">
+    // Корень — контейнер: плитки и колонки перестраиваются по ширине области экрана, а не окна
+    // (её отнимает меню, развёрнутое или свёрнутое). См. README, «Ширина окна».
+    <div className="mx-auto flex max-w-5xl flex-col gap-4 [container-type:inline-size]">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h1 className="m-0 text-2xl font-semibold text-accent-text">Пульс</h1>
         <span className="ml-auto text-xs text-ink-dim" title="Когда данные получены в последний раз">
           Обновлено: {formatDateTime(updatedAt)}
@@ -40,7 +42,8 @@ export default function PulseScreen() {
 
       <HealthBanner />
       <Tiles pulse={pulse} />
-      <div className="grid grid-cols-[minmax(0,1fr)_21rem] items-start gap-4">
+      {/* Рядом — от 52rem: ленте остаётся ≥ 30rem (21rem колонки сервисов и зазор — не отдаются), чего хватает строке ленты в два яруса. Уже — друг под другом. */}
+      <div className="grid grid-cols-1 items-start gap-4 [@container(min-width:52rem)]:grid-cols-[minmax(0,1fr)_21rem]">
         <Feed pulse={pulse} />
         <ServiceList pulse={pulse} />
       </div>
@@ -61,7 +64,7 @@ function Tiles({ pulse }: { pulse: Pulse }) {
   const logsFailed = failedIn("logs");
 
   return (
-    <div className="grid grid-cols-4 gap-3">
+    <div className="grid grid-cols-2 gap-3 [@container(min-width:40rem)]:grid-cols-4">
       <StatTile
         label="Сервисы отвечают"
         value={`${totals.servicesOk}/${totals.servicesTotal}`}

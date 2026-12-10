@@ -3,7 +3,9 @@ import { cn } from "../../lib/utils";
 
 const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
   ({ className, ...props }, ref) => (
-    <div className="w-full overflow-x-auto">
+    // relative — не украшение: sr-only (position: absolute) без опорного предка внутри прокручиваемой
+    // таблицы уезжает за край окна и даёт странице горизонтальную прокрутку. Здесь он обрезается.
+    <div className="relative w-full overflow-x-auto">
       <table ref={ref} className={cn("w-full border-collapse text-[13px]", className)} {...props} />
     </div>
   ),

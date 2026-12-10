@@ -17,7 +17,7 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed left-1/2 top-1/2 z-50 flex w-full max-w-md -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-2xl border border-card-border bg-card p-6 text-ink shadow-[0_18px_48px_rgba(0,0,0,0.45)] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
+        "fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-2xl border border-card-border bg-card p-6 text-ink shadow-[0_18px_48px_rgba(0,0,0,0.45)] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
         className,
       )}
       {...props}
@@ -33,14 +33,14 @@ const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivEleme
 );
 
 const DialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div className={cn("flex justify-end gap-2", className)} {...props} />
+  <div className={cn("flex flex-wrap justify-end gap-2", className)} {...props} />
 );
 
 const DialogTitle = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Title>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>
 >(({ className, ...props }, ref) => (
-  <DialogPrimitive.Title ref={ref} className={cn("m-0 text-base font-semibold", className)} {...props} />
+  <DialogPrimitive.Title ref={ref} className={cn("m-0 text-base font-semibold [overflow-wrap:anywhere]", className)} {...props} />
 ));
 DialogTitle.displayName = "DialogTitle";
 
@@ -48,7 +48,7 @@ const DialogDescription = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Description>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Description>
 >(({ className, ...props }, ref) => (
-  <DialogPrimitive.Description ref={ref} className={cn("m-0 text-[13px] leading-relaxed text-ink-dim", className)} {...props} />
+  <DialogPrimitive.Description ref={ref} className={cn("m-0 text-[13px] leading-relaxed text-ink-dim [overflow-wrap:anywhere]", className)} {...props} />
 ));
 DialogDescription.displayName = "DialogDescription";
 

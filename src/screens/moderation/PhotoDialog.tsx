@@ -75,7 +75,7 @@ function PhotoBody({ row, baseUrl, serviceName, users, busy, onClose, onAct, ret
   return (
     <DialogContent
       ref={content}
-      className="max-h-[92vh] max-w-3xl overflow-y-auto"
+      className="max-w-3xl"
       // Фокус при открытии — на сам диалог, а не на первую кнопку: ею оказалась бы «Одобрить», а у загрузки в комнату это действие без подтверждения.
       onOpenAutoFocus={e => { e.preventDefault(); content.current?.focus(); }}
       onCloseAutoFocus={e => { e.preventDefault(); returnFocus(); }}
@@ -96,7 +96,7 @@ function PhotoBody({ row, baseUrl, serviceName, users, busy, onClose, onAct, ret
         />
       </div>
 
-      <dl className="m-0 grid grid-cols-[11rem_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-[13px]">
+      <dl className="m-0 grid grid-cols-1 gap-x-4 sm:grid-cols-[11rem_minmax(0,1fr)] gap-y-1.5 text-[13px]">
         <Field label="Загрузил">
           {owner ? (login ? <>{login} {code(owner)}</> : code(owner)) : code("—")}
         </Field>

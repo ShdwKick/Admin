@@ -159,8 +159,10 @@ function LogsLive({ onForbidden }: { onForbidden: () => void }) {
         header: "Сообщение",
         cell: r => {
           const meta = metaText(r.meta);
+          // min-w: колонка с текстом не сжимается в столбик букв — таблица прокрутится внутри карточки.
+          // anywhere: длинный путь без пробелов переносится, а не растягивает таблицу.
           return (
-            <div className="min-w-0 break-words text-ink">
+            <div className="min-w-[15rem] text-ink [overflow-wrap:anywhere]">
               {r.message}
               {meta && <div className="mt-0.5 line-clamp-3 break-all font-mono text-[11px] text-ink-dim" title={meta}>{meta}</div>}
             </div>
@@ -205,7 +207,7 @@ function LogsLive({ onForbidden }: { onForbidden: () => void }) {
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-3">
-      <div className="flex items-baseline gap-3">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h1 className="m-0 text-2xl font-semibold text-accent-text">Логи</h1>
         <span className="text-xs text-ink-dim">все сервисы и Админка в одном списке, новые сверху</span>
         {data && <span className="ml-auto text-xs text-ink-dim" title="Когда список получен в последний раз">Обновлено: {formatDateTime(data.at)}</span>}

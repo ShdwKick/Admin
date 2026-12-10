@@ -253,7 +253,7 @@ function ModerationLive({ onForbidden }: { onForbidden: () => void }) {
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-3">
-      <div className="flex items-baseline gap-3">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h1 className="m-0 text-2xl font-semibold text-accent-text">Модерация</h1>
         <span className="text-xs text-ink-dim">очереди всех сервисов, по типам</span>
         {data && <span className="ml-auto text-xs text-ink-dim" title="Когда очереди получены в последний раз">Обновлено: {formatDateTime(data.at)}</span>}

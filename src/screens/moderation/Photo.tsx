@@ -23,7 +23,7 @@ export function ProposedCategory({ name, status }: { name: unknown; status: unkn
   return (
     <>
       {n}
-      {status === "pending" && <span className="ml-1.5 rounded border border-warn-solid px-1 text-[10.5px] text-warn-text">новая</span>}
+      {status === "pending" && <span className="ml-1.5 whitespace-nowrap rounded border border-warn-solid px-1 text-[10.5px] text-warn-text">новая</span>}
     </>
   );
 }

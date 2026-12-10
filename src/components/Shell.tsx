@@ -126,7 +126,8 @@ function LiveShell({ initial, onForbidden }: { initial: Pulse; onForbidden: () =
           pending={pulse.totals.pendingModeration}
           pendingIncomplete={pulse.failed.some(f => f.part === "moderation")}
         />
-        <main className="min-w-0 flex-1 overflow-y-auto p-8">
+        {/* min-w-0 — обязательно: без него flex-ребёнок не сужается меньше своего содержимого (см. README, «Ширина окна»). */}
+        <main className="min-w-0 flex-1 overflow-y-auto p-5 lg:p-8">
           <Outlet />
         </main>
       </div>

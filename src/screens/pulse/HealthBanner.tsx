@@ -74,7 +74,7 @@ export function HealthBanner() {
           <span className="min-w-0 break-words text-ink [&_b]:font-semibold [&_b]:text-inherit">{banner.text}</span>
         </div>
       )}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         {ackLabel && (
           <Button size="sm" variant={banner?.tone === "danger" ? "danger" : "outline"} onClick={() => void toggleAck()} aria-disabled={busy !== null} className="aria-disabled:opacity-45">
             {busy === "ack" ? "Сохраняю…" : ackLabel}
@@ -83,7 +83,7 @@ export function HealthBanner() {
         <Button size="sm" onClick={() => void run()} aria-disabled={busy !== null} className="aria-disabled:opacity-45">
           {busy === "run" ? "Проверяю…" : "Проверить сейчас"}
         </Button>
-        <span className="text-xs text-ink-dim">{h.lastCheckAt ? `Проверено: ${formatDateTime(h.lastCheckAt)}` : "Ещё не проверялось"}</span>
+        <span className="whitespace-nowrap text-xs text-ink-dim">{h.lastCheckAt ? `Проверено: ${formatDateTime(h.lastCheckAt)}` : "Ещё не проверялось"}</span>
       </div>
     </section>
   );
