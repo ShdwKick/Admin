@@ -14,8 +14,8 @@ import type { LogEntry, LogsResponse } from "../../lib/types";
 const LIMIT = 200;
 
 const LEVEL_VIEW: Record<string, { word: string; cls: string; row?: string }> = {
-  error: { word: "ошибка", cls: "border-danger-solid text-danger-text", row: "bg-[color-mix(in_srgb,var(--danger-solid)_8%,transparent)]" },
-  warn: { word: "предупреждение", cls: "border-warn-solid text-warn-text", row: "bg-[color-mix(in_srgb,var(--warn-solid)_7%,transparent)]" },
+  error: { word: "ошибка", cls: "border-danger-solid text-danger-text", row: "[--row-tint:color-mix(in_srgb,var(--danger-solid)_8%,transparent)]" },
+  warn: { word: "предупреждение", cls: "border-warn-solid text-warn-text", row: "[--row-tint:color-mix(in_srgb,var(--warn-solid)_7%,transparent)]" },
   info: { word: "инфо", cls: "border-card-border text-ink-dim" },
 };
 

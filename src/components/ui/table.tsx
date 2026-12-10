@@ -1,14 +1,37 @@
 import * as React from "react";
 import { cn } from "../../lib/utils";
 
+/**
+ * Подсветка строки — не bg-*, а переменная --row-tint (hover, окраска по уровню, «это вы»): так её же
+ * можно положить поверх непрозрачного фона липкой ячейки (DataTable, stickyRight). Класс bg-* на строке
+ * в липкой ячейке был бы молча потерян. Строка с rowClassName обязана задавать цвет переменной --row-tint.
+ */
+export const ROW_TINT = "[background-image:linear-gradient(var(--row-tint,transparent),var(--row-tint,transparent))]";
+
 const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
-  ({ className, ...props }, ref) => (
-    // relative — не украшение: sr-only (position: absolute) без опорного предка внутри прокручиваемой
-    // таблицы уезжает за край окна и даёт странице горизонтальную прокрутку. Здесь он обрезается.
-    <div className="relative w-full overflow-x-auto">
-      <table ref={ref} className={cn("w-full border-collapse text-[13px]", className)} {...props} />
-    </div>
-  ),
+  ({ className, ...props }, ref) => {
+    // data-overflow — справа есть то, что не видно: тень липкой колонки рисуется только тогда (иначе это шов,
+    // обещающий скрытое содержимое там, где его нет). Без таймеров: ResizeObserver и scroll.
+    const wrap = React.useRef<HTMLDivElement>(null);
+    React.useEffect(() => {
+      const el = wrap.current;
+      if (!el) return;
+      const update = () => el.setAttribute("data-overflow", String(el.scrollWidth - el.clientWidth - el.scrollLeft > 1));
+      update();
+      el.addEventListener("scroll", update, { passive: true });
+      const ro = new ResizeObserver(update);
+      ro.observe(el);
+      if (el.firstElementChild) ro.observe(el.firstElementChild);
+      return () => { el.removeEventListener("scroll", update); ro.disconnect(); };
+    }, []);
+    return (
+      // relative — не украшение: sr-only (position: absolute) без опорного предка внутри прокручиваемой
+      // таблицы уезжает за край окна и даёт странице горизонтальную прокрутку. Здесь он обрезается.
+      <div ref={wrap} className="group/tbl relative w-full overflow-x-auto">
+        <table ref={ref} className={cn("w-full border-collapse text-[13px]", className)} {...props} />
+      </div>
+    );
+  },
 );
 Table.displayName = "Table";
 
@@ -27,7 +50,8 @@ const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTML
     <tr
       ref={ref}
       className={cn(
-        "border-b border-[color-mix(in_srgb,var(--flame-tip)_14%,transparent)] last:border-b-0 hover:bg-[color-mix(in_srgb,var(--flame-tip)_6%,transparent)]",
+        "border-b border-[color-mix(in_srgb,var(--flame-tip)_14%,transparent)] last:border-b-0 hover:[--row-tint:color-mix(in_srgb,var(--flame-tip)_6%,transparent)]",
+        ROW_TINT,
         className,
       )}
       {...props}

@@ -130,6 +130,7 @@ export function Sidebar({ services, pending, pendingIncomplete }: { services: Pu
 
   return (
     <aside
+      id="sidebar"
       className={cn(
         "flex h-full flex-none flex-col border-r border-card-border bg-[color-mix(in_srgb,var(--card-bg)_60%,transparent)] transition-[width] duration-150 motion-reduce:transition-none",
         collapsed ? WIDTH_COLLAPSED : WIDTH_EXPANDED,
@@ -155,7 +156,7 @@ export function Sidebar({ services, pending, pendingIncomplete }: { services: Pu
       {/* Группа сервисов: линия и более тёмная подложка отделяют её от дел. */}
       <nav
         aria-label="Сервисы"
-        className="mt-4 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden border-t border-card-border bg-[var(--group-bg)] px-2 py-3"
+        className="relative mt-4 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden border-t border-card-border bg-[var(--group-bg)] px-2 py-3"
       >
         {!collapsed && <div className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-dim">Сервисы</div>}
         {services.length === 0 && <div className={cn("py-1 text-sm text-ink-dim", collapsed ? "sr-only" : "px-3")}>Пока нет</div>}
@@ -172,7 +173,7 @@ export function Sidebar({ services, pending, pendingIncomplete }: { services: Pu
             {!s.ok && !collapsed && <span className="ml-auto flex-none text-xs text-danger" title={s.error}>не отвечает</span>}
             {!s.ok && collapsed && (
               <>
-                <span aria-hidden="true" className="absolute bottom-0.5 right-1 text-[8px] leading-none text-danger">▲</span>
+                <span aria-hidden="true" className="absolute bottom-0 right-0.5 rounded-sm bg-[var(--card-bg)] px-px text-[11px] leading-none text-danger-text">▲</span>
                 <span className="sr-only">не отвечает</span>
               </>
             )}
@@ -187,6 +188,8 @@ export function Sidebar({ services, pending, pendingIncomplete }: { services: Pu
           onClick={toggleCollapsed}
           title={collapseLabel}
           aria-label={collapseLabel}
+          aria-expanded={!collapsed}
+          aria-controls="sidebar"
         >
           <svg {...svgProps}>
             {collapsed ? (
