@@ -4,6 +4,7 @@ import { Shell } from "./components/Shell";
 import PeopleScreen from "./screens/people/PeopleScreen";
 import LogsScreen from "./screens/logs/LogsScreen";
 import ModerationScreen from "./screens/moderation/ModerationScreen";
+import MetricsScreen from "./screens/metrics/MetricsScreen";
 import PulseScreen from "./screens/pulse/PulseScreen";
 import type { Pulse } from "./lib/types";
 
@@ -75,7 +76,7 @@ export function createRouter(initial: Pulse) {
             { path: "pulse", element: <PulseScreen /> },
             { path: "moderation", element: <ModerationScreen /> },
             { path: "logs", element: <LogsScreen /> },
-            { path: "metrics", element: <Placeholder title="Метрики" /> },
+            { path: "metrics", element: <MetricsScreen /> },
             { path: "people", element: <PeopleScreen /> },
             { path: "services/:id", element: <ServicePlaceholder /> },
             { path: "services/:id/:tool", element: <ServicePlaceholder /> },
