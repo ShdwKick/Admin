@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { EmptyState } from "../../../components/EmptyState";
 import { confirm } from "../../../components/ConfirmDialog";
 import { usePulse } from "../../../components/Shell";
@@ -12,7 +12,7 @@ import { Facts, Row } from "../../../components/Facts";
 import { Field } from "../../../components/Field";
 import { InlineError } from "../../../components/InlineError";
 import { ToolHead } from "../../../components/ToolHead";
-import { useActionFail } from "../../../lib/actionFail";
+import { useActionFail } from "../../../components/useActionFail";
 import { svcPath } from "./shared";
 
 /** Как часто опрашиваем прогресс, пока скан идёт (как у старой панели). Только для скана: «минимум 10 с» — правило про логи. */
@@ -99,6 +99,15 @@ export default function LibraryScan({ service, onStatsChanged, active = true }: 
     SCAN_POLL_MS,
     { auto: running && active },
   );
+
+  // Возврат на пилюлю (active: false -> true) — один свежий запрос: пока инструмент был скрыт, скан могли запустить
+  // или остановить не отсюда, а кнопки «Обновить» у скана нет. Первое монтирование не считается (его грузит immediate),
+  // а повторов на каждый рендер нет: срабатывает только переход.
+  const wasActive = useRef(active);
+  useEffect(() => {
+    if (active && !wasActive.current) void refresh();
+    wasActive.current = active;
+  }, [active, refresh]);
 
   const start = async () => {
     const f = intOf(from);

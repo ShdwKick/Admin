@@ -4,8 +4,8 @@ import type { ToolProps } from "./tools";
 
 /**
  * Вкладка «Библиотека»: она есть у Movies и у Puzzle (TOOLS в tools.ts), а TOOL_VIEW даёт на ToolId один
- * компонент — поэтому это тонкий диспетчер по id сервиса. Библиотека Puzzle (задача 12) дописывает сюда
- * свою ветку `case "puzzle"` и больше нигде ничего не трогает.
+ * компонент — поэтому это тонкий диспетчер по id сервиса. Библиотека Puzzle (задача 12) заменяет здесь
+ * заглушку `case "puzzle"` своей веткой и больше нигде ничего не трогает.
  */
 export default function LibraryTool(props: ToolProps) {
   switch (props.service.id) {

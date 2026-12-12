@@ -10,8 +10,10 @@ import PoiskkinoKeys from "./PoiskkinoKeys";
 
 type MovieTool = "scan" | "queue" | "keys" | "collection" | "filter" | "delete";
 
-/** Порядок и подписи — как секции старой панели. */
-/** active — открыт ли инструмент сейчас: скрытый (но смонтированный) не должен ничего опрашивать. */
+/**
+ * Порядок и подписи — как секции старой панели. `active` в пропсах — открыт ли инструмент сейчас: скрытый (но
+ * смонтированный) ничего не опрашивает; используют его не все шесть, остальные пропс просто игнорируют.
+ */
 const TOOLS: { id: MovieTool; label: string; View: ComponentType<ToolProps & { active: boolean }> }[] = [
   { id: "scan", label: "Скан по id", View: LibraryScan },
   { id: "queue", label: "Очередь деталей", View: DetailQueue },

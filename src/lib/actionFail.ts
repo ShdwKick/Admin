@@ -1,5 +1,3 @@
-import { useCallback } from "react";
-import { usePulse } from "../components/Shell";
 import { AuthRequiredError, ForbiddenError, errorMessage } from "./api";
 import { login } from "./auth";
 import { toast } from "./toast";
@@ -19,10 +17,4 @@ export function actionFailText(e: unknown, onForbidden: () => void): string | nu
     return null;
   }
   return errorMessage(e);
-}
-
-/** actionFailText с onForbidden из оболочки: `const fail = useActionFail(); const text = fail(e);`. */
-export function useActionFail(): (e: unknown) => string | null {
-  const { onForbidden } = usePulse();
-  return useCallback((e: unknown) => actionFailText(e, onForbidden), [onForbidden]);
 }

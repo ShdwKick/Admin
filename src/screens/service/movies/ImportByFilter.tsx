@@ -6,7 +6,7 @@ import { obj } from "../../../lib/format";
 import { Field } from "../../../components/Field";
 import { InlineError } from "../../../components/InlineError";
 import { ToolHead } from "../../../components/ToolHead";
-import { useActionFail } from "../../../lib/actionFail";
+import { useActionFail } from "../../../components/useActionFail";
 import { ImportResult, svcPath } from "./shared";
 
 /** Значения формы по умолчанию — как у старой панели. */

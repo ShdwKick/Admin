@@ -4,8 +4,9 @@ import { login } from "./auth";
 import { toast } from "./toast";
 
 interface PollOptions {
-  /** Первый вызов сразу при монтировании. false — первый раз через intervalMs
-   *  (когда данные для первого кадра экран уже получил сам). */
+  /** Первый вызов сразу при монтировании — ОДИН РАЗ за жизнь компонента: смена `auto` или `intervalMs` на лету
+   *  пересоздаёт эффект, но немедленный вызов при этом не повторяется (ref-страж `startedRef` переживает
+   *  пересоздание). false — первый раз через intervalMs (когда данные для первого кадра экран уже получил сам). */
   immediate?: boolean;
   /** false — таймера и слежения за видимостью вкладки нет, живёт только refresh()
    *  (экран с переключателем «Автообновление»). По умолчанию true. При false `immediate` от видимости
@@ -67,6 +68,10 @@ export function usePoll(
   // кнопка на летящем запросе осталась бы без тоста, а серия сбоев тостила бы заново.
   const failingRef = useRef(false); // идёт серия сбоев: тост уже показан
   const manualJoinedRef = useRef(false); // к летящему вызову присоединилась кнопка
+  // Немедленный вызов (`immediate`) уже был: эффект пересоздаётся при смене auto/intervalMs, а «загрузить при
+  // первом запуске» не значит «загружать при каждом пересоздании» — иначе скрытый экран, у которого auto стал
+  // false, слал бы лишний запрос и мог бы тостить об ошибке на чужом экране.
+  const startedRef = useRef(false);
 
   useEffect(() => {
     let timer: ReturnType<typeof setInterval> | undefined;
@@ -127,7 +132,10 @@ export function usePoll(
     // Видимость решает только для автообновления. Без него (auto: false) слушателя visibilitychange нет, и
     // если бы «сразу» ждало видимой вкладки, на скрытой оно не случилось бы НИКОГДА (страницу открыли
     // фоновой вкладкой): разовый запрос по требованию от видимости не зависит.
-    if (immediate && (!document.hidden || !auto)) void tick(false);
+    if (immediate && !startedRef.current && (!document.hidden || !auto)) {
+      startedRef.current = true;
+      void tick(false);
+    }
     if (auto && !document.hidden) start();
     return () => {
       stopped = true;
