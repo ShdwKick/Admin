@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { pill } from "../../components/pill";
 import { ServiceMarkSlot } from "../../components/ServiceMark";
 import { Button } from "../../components/ui/button";
 import { DAY } from "../../lib/format";
@@ -91,12 +92,6 @@ export function useLogFilters() {
     keepServices,
   };
 }
-
-const pill = (on: boolean) =>
-  cn(
-    "rounded-full border px-3 py-0.5 text-[11.5px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-flame-tip",
-    on ? "border-flame-tip bg-[color-mix(in_srgb,var(--flame-tip)_16%,transparent)] text-ink" : "border-card-border text-ink-dim hover:text-ink",
-  );
 
 const selectCls =
   "h-7 rounded-lg border border-card-border bg-card px-2 text-xs text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-flame-tip disabled:opacity-45";

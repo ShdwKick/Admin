@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { EmptyState } from "../../components/EmptyState";
 import { ServiceMarkSlot } from "../../components/ServiceMark";
 import { Sparkline, type SparkPoint } from "../../components/Sparkline";
+import { pill } from "../../components/pill";
 import { Button } from "../../components/ui/button";
 import { ForbiddenGate } from "../Gate";
 import { AuthRequiredError, ForbiddenError, HttpError, api, errorMessage } from "../../lib/api";
-import { formatDateTime, plural } from "../../lib/format";
+import { formatDateTime, formatNumber, plural } from "../../lib/format";
 import { usePoll } from "../../lib/poll";
 import { cn } from "../../lib/utils";
 
@@ -42,15 +43,18 @@ export interface MetricsService {
   lastTs: number | null;
   /** Снимки есть, но ни в одном нет ни одного поля (все повреждены). */
   unreadable: boolean;
-  /** Промежуток между соседними снимками, больше которого линия рвётся. */
-  gapMs: number;
+  /** ts снимка, из которого взят набор карточек (последний, где есть число); null, если карточек нет. Не равен lastTs — последний снимок нечитаем. */
+  cardsTs: number | null;
   cards: MetricCard[];
 }
+
+type RawService = NonNullable<RawMetrics["services"]>[number];
 
 interface Loaded {
   /** Период, под который получен ответ (из запроса; ответ его эхом подтверждает). */
   days: number;
-  services: MetricsService[];
+  /** Ответ как есть: разбор — в useMemo, а не на каждую отрисовку. */
+  raw: RawService[];
   at: number;
 }
 
@@ -60,26 +64,17 @@ const RANGES = [
   { days: 90, label: "90 дней" },
 ] as const;
 const DEFAULT_DAYS = 30;
-/** Снимки пишутся раз в час: чаще опрашивать незачем. */
-const POLL_MS = 300_000;
-/** Промежуток больше стольких «обычных» шагов между снимками — сервис молчал, это дыра. */
+/** Шаг больше стольких «обычных» (медиана в окне вокруг него, см. Sparkline) — сервис молчал, это дыра. */
 const GAP_FACTOR = 2.5;
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
-const nf = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
-const fmt = (n: number) => nf.format(n);
+const fmt = formatNumber;
 
 // ───────────────────────── Разбор ответа ─────────────────────────
 
-function median(xs: number[]): number {
-  const s = [...xs].sort((a, b) => a - b);
-  const m = s.length >> 1;
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
-}
-
-function parseService(raw: NonNullable<RawMetrics["services"]>[number], index: number): MetricsService {
+function parseService(raw: RawService, index: number): MetricsService {
   const id = typeof raw?.id === "string" ? raw.id : `?${index}`;
   const name = typeof raw?.name === "string" && raw.name ? raw.name : id;
   // Точка без числового ts — не снимок, а мусор: положить её на ось времени некуда.
@@ -89,14 +84,10 @@ function parseService(raw: NonNullable<RawMetrics["services"]>[number], index: n
 
   // «Последний снимок» для набора карточек — последний, в котором есть хоть одно число. Повреждённый
   // последний снимок (одни ts) — дыра, а не «у сервиса пропали показатели».
-  let latest: Record<string, unknown> | undefined;
+  let latest: (Record<string, unknown> & { ts: number }) | undefined;
   for (let i = points.length - 1; i >= 0 && !latest; i--) {
     if (Object.keys(points[i]).some(k => k !== "ts" && isNum(points[i][k]))) latest = points[i];
   }
-
-  const steps: number[] = [];
-  for (let i = 1; i < points.length; i++) if (points[i].ts > points[i - 1].ts) steps.push(points[i].ts - points[i - 1].ts);
-  const gapMs = steps.length ? median(steps) * GAP_FACTOR : Infinity;
 
   const cards: MetricCard[] = [];
   if (latest) {
@@ -116,14 +107,15 @@ function parseService(raw: NonNullable<RawMetrics["services"]>[number], index: n
     total: points.length,
     lastTs: points.length ? points[points.length - 1].ts : null,
     unreadable: points.length > 0 && !points.some(p => Object.keys(p).some(k => k !== "ts")),
-    gapMs,
+    cardsTs: latest?.ts ?? null,
     cards,
   };
 }
 
-function parseMetrics(res: RawMetrics | null): MetricsService[] {
+/** Проверка формы ответа; разбор сервисов — parseService, позже и один раз на ответ. */
+function checkMetrics(res: RawMetrics | null): RawService[] {
   if (!isObj(res) || !Array.isArray(res.services)) throw new Error("неожиданный ответ /api/metrics");
-  return res.services.map(parseService);
+  return res.services;
 }
 
 // ───────────────────────── Экран ─────────────────────────
@@ -157,7 +149,7 @@ function MetricsLive({ onForbidden }: { onForbidden: () => void }) {
           d = daysRef.current;
           res = await api<RawMetrics>(`/api/metrics?days=${d}`);
         } while (d !== daysRef.current);
-        setData({ days: d, services: parseMetrics(res), at: Date.now() });
+        setData({ days: d, raw: checkMetrics(res), at: Date.now() });
         setLoadError(null);
         loaded.current = true;
       } catch (e) {
@@ -167,8 +159,9 @@ function MetricsLive({ onForbidden }: { onForbidden: () => void }) {
         setLoadError(e instanceof HttpError ? `${errorMessage(e)} (HTTP ${e.status})` : errorMessage(e));
       }
     },
-    POLL_MS,
-    { immediate: false },
+    // Таймера нет (auto: false): снимки пишутся раз в час, а ответ — сотни килобайт; обновляет человек, кнопкой.
+    0,
+    { immediate: false, auto: false },
   );
 
   // Первая загрузка и каждая смена периода. refresh() присоединяется к летящему запросу, а fn
@@ -184,15 +177,17 @@ function MetricsLive({ onForbidden }: { onForbidden: () => void }) {
     setRefreshing(false);
   };
 
+  const services = useMemo(() => (data ? data.raw.map(parseService) : []), [data]);
+
   const stale = data !== null && data.days !== days && !switching;
-  const rangeLabel = RANGES.find(r => r.days === data?.days)?.label ?? `${data?.days} дн.`;
+  const rangeLabel = RANGES.find(r => r.days === data?.days)?.label ?? "";
 
   let body;
   if (loadError !== null) {
     body = <EmptyState kind="error" text={loadError} action={{ label: "Повторить", onClick: () => void refresh() }} />;
   } else if (data === null) {
     body = <EmptyState kind="loading" />;
-  } else if (data.services.length === 0) {
+  } else if (services.length === 0) {
     body = <EmptyState kind="empty" title="Сервисы не настроены" text="Список сервисов берётся из SERVICES_JSON." />;
   } else {
     body = (
@@ -202,7 +197,7 @@ function MetricsLive({ onForbidden }: { onForbidden: () => void }) {
             <span aria-hidden="true">◆ </span>Не удалось обновить: графики показаны за прежний период ({rangeLabel}).
           </p>
         )}
-        {data.services.map((s, i) => (
+        {services.map((s, i) => (
           <ServiceSection key={`${s.id}|${i}`} service={s} rangeLabel={rangeLabel} />
         ))}
       </div>
@@ -215,7 +210,7 @@ function MetricsLive({ onForbidden }: { onForbidden: () => void }) {
         <h1 className="m-0 text-2xl font-semibold text-accent-text">Метрики</h1>
         <span className="text-xs text-ink-dim">история счётчиков сервисов: один снимок в час</span>
         {/* Время и кнопка — одним куском: при переносе они не разъезжаются по разным строкам. */}
-        <div className="ml-auto flex flex-none items-baseline gap-x-3">
+        <div className="ml-auto flex max-w-full flex-none flex-wrap items-baseline gap-x-3">
           {data && <span className="text-xs text-ink-dim" title="Когда данные получены в последний раз">Обновлено: {formatDateTime(data.at)}</span>}
           <Button size="sm" variant="ghost" onClick={() => void onRefresh()} disabled={refreshing}>
             {refreshing ? "Обновляю…" : "Обновить"}
@@ -230,12 +225,7 @@ function MetricsLive({ onForbidden }: { onForbidden: () => void }) {
             type="button"
             aria-pressed={days === r.days}
             onClick={() => setDays(r.days)}
-            className={cn(
-              "rounded-full border px-3 py-0.5 text-[11.5px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-flame-tip",
-              days === r.days
-                ? "border-flame-tip bg-[color-mix(in_srgb,var(--flame-tip)_16%,transparent)] text-ink"
-                : "border-card-border text-ink-dim hover:text-ink",
-            )}
+            className={pill(days === r.days)}
           >
             {r.label}
           </button>
@@ -273,10 +263,10 @@ function ServiceSection({ service: s, rangeLabel }: { service: MetricsService; r
     content = <EmptyState kind="empty" title="Нет числовых показателей" text="В снимках сервиса нет числовых полей, которые можно показать графиком." className="my-2" />;
   } else {
     content = (
-      <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))] gap-3 p-0">
+      <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(12.5rem,100%),1fr))] gap-3 p-0">
         {s.cards.map(c => (
           <li key={c.field}>
-            <MetricCardView card={c} gapMs={s.gapMs} rangeLabel={rangeLabel} />
+            <MetricCardView card={c} rangeLabel={rangeLabel} />
           </li>
         ))}
       </ul>
@@ -289,8 +279,13 @@ function ServiceSection({ service: s, rangeLabel }: { service: MetricsService; r
         <span className="text-[15px]"><ServiceMarkSlot id={s.id} /></span>
         <h2 className="m-0 min-w-0 text-sm font-semibold text-ink [overflow-wrap:anywhere]">{s.name}</h2>
         {s.lastTs !== null && (
-          <span className="ml-auto text-xs text-ink-dim">
+          <span className="ml-auto max-w-full flex-none text-xs text-ink-dim">
             {s.total} {plural(s.total, "снимок", "снимка", "снимков")}, последний: {formatDateTime(s.lastTs)}
+            {s.cardsTs !== null && s.cardsTs !== s.lastTs && (
+              <span className="block text-warn-text">
+                <span aria-hidden="true">◆ </span>последний снимок не прочитан — числа из снимка за {formatDateTime(s.cardsTs)}
+              </span>
+            )}
           </span>
         )}
       </header>
@@ -311,7 +306,7 @@ function trendText(first: number, last: number): { arrow: string; text: string; 
   return { arrow, word, text: `${pct > 0 ? "+" : ""}${fmt(pct)}%` };
 }
 
-function MetricCardView({ card, gapMs, rangeLabel }: { card: MetricCard; gapMs: number; rangeLabel: string }) {
+function MetricCardView({ card, rangeLabel }: { card: MetricCard; rangeLabel: string }) {
   const { field, series, count, first, last } = card;
   const enough = count >= 2;
   const trend = enough ? trendText(first, last) : null;
@@ -322,7 +317,7 @@ function MetricCardView({ card, gapMs, rangeLabel }: { card: MetricCard; gapMs: 
       {enough ? (
         <Sparkline
           points={series}
-          gapMs={gapMs}
+          gapFactor={GAP_FACTOR}
           label={`${field}: с ${fmt(first)} до ${fmt(last)} за ${rangeLabel}`}
         />
       ) : (

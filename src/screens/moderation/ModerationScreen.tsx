@@ -11,6 +11,7 @@ import { cn } from "../../lib/utils";
 import { QUEUE_TYPES, type ModerationFailure, type ModerationQueue, type ModerationResponse, type QueueType, type UserRecord } from "../../lib/types";
 import { useRowActions } from "./actions";
 import { useAsk } from "./AskDialog";
+import { pill } from "../../components/pill";
 import { PhotoDialog } from "./PhotoDialog";
 import { QueueSection, type Scope } from "./QueueSection";
 import { countUnreadable, findItem, toRows, type Row } from "./items";
@@ -18,12 +19,6 @@ import { countUnreadable, findItem, toRows, type Row } from "./items";
 const REFRESH_MS = 30_000;
 /** Логины меняются редко: список аккаунтов перечитываем не чаще раза в минуту и только когда в очереди встретился неизвестный id. */
 const USERS_RETRY_MS = 60_000;
-
-const pill = (on: boolean) =>
-  cn(
-    "rounded-full border px-3 py-0.5 text-[11.5px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-flame-tip",
-    on ? "border-flame-tip bg-[color-mix(in_srgb,var(--flame-tip)_16%,transparent)] text-ink" : "border-card-border text-ink-dim hover:text-ink",
-  );
 
 const typeWords: Record<string, string> = { "room-uploads": "загрузки в комнату", photos: "заявки на публикацию", categories: "категории" };
 

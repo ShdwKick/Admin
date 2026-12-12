@@ -37,3 +37,15 @@ export function formatLastSeen(ts: number | null, now: number): string {
   return d.toLocaleDateString("ru-RU");
 }
 
+
+const countNf = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
+const tinyNf = new Intl.NumberFormat("ru-RU", { maximumSignificantDigits: 2 });
+
+/**
+ * Число для показа: «1 234,5». До двух знаков после запятой; ненулевое, но меньше 0,01 по модулю —
+ * двумя значащими цифрами («0,0034»), а не «0»: ненулевое значение нулём не показываем. Минус нуля — «0».
+ */
+export function formatNumber(n: number): string {
+  if (n === 0) return "0";
+  return Math.abs(n) < 0.01 ? tinyNf.format(n) : countNf.format(n);
+}
