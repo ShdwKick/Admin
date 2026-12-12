@@ -10,7 +10,7 @@ async function handle(req, res, ctx) {
   // metrics.db, без похода к самим сервисам: копится раз в час в
   // runHealthCheck. Тот же {services:[{id,name,…}]} формат массива, что
   // и /api/overview — фронт уже умеет такой перебирать. points — ts +
-  // весь снимок stats_json, включая нечисловые поля (см.
+  // весь снимок stats_json, включая нечисловые поля (ключ ts внутри снимка не затирает метку: она идёт последней) (см.
   // metricsSnapshotsSince) — фронт сам решает, что рисовать графиком, а
   // что просто значением (тот же приём, что statsAndChartHtml уже
   // делает для "сейчас").
@@ -22,7 +22,7 @@ async function handle(req, res, ctx) {
       points: metricsDb.metricsSnapshotsSince(s.id, since).map(row => {
         let stats = {};
         try { stats = JSON.parse(row.stats_json); } catch { /* повреждённая строка — пропускаем как пустой снимок */ }
-        return { ts: row.ts, ...stats };
+        return { ...stats, ts: row.ts };
       }),
     }));
     return json(res, 200, { days, services });
