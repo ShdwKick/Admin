@@ -7,7 +7,13 @@ import { AuthRequiredError, ForbiddenError, HttpError, api, errorMessage } from 
 import { usePoll } from "../../../lib/poll";
 import { toast } from "../../../lib/toast";
 import type { ToolProps } from "../tools";
-import { Facts, Field, InlineError, Row, ToolHead, num, obj, svcPath, useActionFail } from "./shared";
+import { num, obj } from "../../../lib/format";
+import { Facts, Row } from "../../../components/Facts";
+import { Field } from "../../../components/Field";
+import { InlineError } from "../../../components/InlineError";
+import { ToolHead } from "../../../components/ToolHead";
+import { useActionFail } from "../../../lib/actionFail";
+import { svcPath } from "./shared";
 
 /** Как часто опрашиваем прогресс, пока скан идёт (как у старой панели). Только для скана: «минимум 10 с» — правило про логи. */
 const SCAN_POLL_MS = 5000;
@@ -54,7 +60,7 @@ type View = { kind: "loading" } | { kind: "error"; text: string } | { kind: "ok"
 const intOf = (s: string): number => (/^\s*\d+\s*$/.test(s) ? parseInt(s, 10) : NaN);
 
 /** Скан библиотеки по диапазону kinopoisk_id: запуск, остановка, прогресс (опрос раз в 5 с, пока скан идёт). */
-export default function LibraryScan({ service, onStatsChanged }: ToolProps) {
+export default function LibraryScan({ service, onStatsChanged, active = true }: ToolProps & { active?: boolean }) {
   const { onForbidden } = usePulse();
   const fail = useActionFail();
   const [view, setView] = useState<View>({ kind: "loading" });
@@ -76,7 +82,8 @@ export default function LibraryScan({ service, onStatsChanged }: ToolProps) {
 
   const running = view.kind === "ok" && view.scan.status === "running";
 
-  // Опрос идёт только пока скан идёт (auto: running) и пока экран на месте: при уходе с экрана usePoll снимает таймер.
+  // Опрос идёт только пока скан идёт и инструмент открыт (auto: running && active); при уходе с экрана или на другую
+  // пилюлю usePoll снимает таймер.
   // Первая загрузка — immediate. Пока данных нет, сбой рисуем сами; когда они есть — бросаем, тост покажет usePoll.
   const refresh = usePoll(
     async () => {
@@ -90,7 +97,7 @@ export default function LibraryScan({ service, onStatsChanged }: ToolProps) {
       }
     },
     SCAN_POLL_MS,
-    { auto: running },
+    { auto: running && active },
   );
 
   const start = async () => {
@@ -104,7 +111,7 @@ export default function LibraryScan({ service, onStatsChanged }: ToolProps) {
     if (view.kind === "ok" && view.scan.status === "running") {
       const ok = await confirm({
         title: "Запустить новый скан?",
-        body: `Скан уже идёт (${view.scan.fromId}–${view.scan.toId}). Запустить новый диапазон ${f}–${t}? Прогресс текущего скана потеряется.`,
+        body: `Скан уже идёт (${view.scan.fromId ?? "—"}–${view.scan.toId ?? "—"}). Запустить новый диапазон ${f}–${t}? Прогресс текущего скана потеряется.`,
         confirmLabel: "Запустить",
         danger: true,
       });

@@ -6,7 +6,7 @@ import { usePulse } from "../../components/Shell";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { AuthRequiredError, ForbiddenError, HttpError, api, errorMessage } from "../../lib/api";
-import { formatDate, formatDateTime, formatNumber, ms, plural, str } from "../../lib/format";
+import { formatDate, formatDateTime, formatNumber, ms, num, plural, str } from "../../lib/format";
 import { usePoll } from "../../lib/poll";
 import type { Room } from "../../lib/types";
 import RoomDialog from "./RoomDialog";
@@ -27,8 +27,6 @@ interface RoomRow {
   joinCode: string;
   createdAt: number | null;
 }
-
-const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 /** Ответ сервиса → строки: поле может отсутствовать или быть другого типа, это не повод ронять экран. */
 function toRows(rooms: unknown[]): RoomRow[] {

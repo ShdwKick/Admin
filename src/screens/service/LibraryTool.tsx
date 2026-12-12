@@ -11,6 +11,9 @@ export default function LibraryTool(props: ToolProps) {
   switch (props.service.id) {
     case "movies":
       return <MoviesLibrary {...props} />;
+    case "puzzle":
+      // Есть в TOOLS, но ещё не написана; задача 12 заменит эту строку своей.
+      return <EmptyState kind="empty" title="«Библиотека» — раздел в разработке" text="Скоро здесь появится этот инструмент." />;
     default:
       return <EmptyState kind="unsupported" text={`Для сервиса «${props.service.name}» библиотека не подключена.`} />;
   }

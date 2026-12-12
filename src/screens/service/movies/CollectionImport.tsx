@@ -5,11 +5,15 @@ import { EmptyState } from "../../../components/EmptyState";
 import { usePulse } from "../../../components/Shell";
 import { Button } from "../../../components/ui/button";
 import { AuthRequiredError, ForbiddenError, HttpError, api, errorMessage } from "../../../lib/api";
-import { formatDate, formatNumber, ms, str } from "../../../lib/format";
+import { formatDate, formatNumber, ms, num, obj, str } from "../../../lib/format";
 import { usePoll } from "../../../lib/poll";
 import { toast } from "../../../lib/toast";
 import type { ToolProps } from "../tools";
-import { Field, ImportResult, InlineError, ToolHead, num, obj, svcPath, useActionFail } from "./shared";
+import { Field } from "../../../components/Field";
+import { InlineError } from "../../../components/InlineError";
+import { ToolHead } from "../../../components/ToolHead";
+import { useActionFail } from "../../../lib/actionFail";
+import { ImportResult, svcPath } from "./shared";
 
 interface Collection {
   id: string;
@@ -124,7 +128,6 @@ export default function CollectionImport({ service, onStatsChanged }: ToolProps)
       },
     ],
     // remove замыкает service/fail — они стабильны на время жизни экрана; deleting нужен кнопке.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [deleting],
   );
 

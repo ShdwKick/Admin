@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { usePulse } from "../../components/Shell";
 import { Button } from "../../components/ui/button";
-import { AuthRequiredError, ForbiddenError, api, errorMessage } from "../../lib/api";
-import { login } from "../../lib/auth";
+import { actionFailText } from "../../lib/actionFail";
+import { api } from "../../lib/api";
 import { formatDateTime } from "../../lib/format";
 import { toast } from "../../lib/toast";
 import { cn } from "../../lib/utils";
@@ -32,9 +32,8 @@ export function HealthBanner() {
       setHealth(await api<HealthState>(path, init));
       if (done) toast("success", done);
     } catch (e) {
-      if (e instanceof AuthRequiredError) login().catch(err => toast("error", `Не удалось перейти ко входу: ${errorMessage(err)}`));
-      else if (e instanceof ForbiddenError) onForbidden();
-      else toast("error", `Не получилось: ${errorMessage(e)}`);
+      const text = actionFailText(e, onForbidden);
+      if (text !== null) toast("error", `Не получилось: ${text}`);
       return;
     } finally {
       setBusy(null); // занятость — только на время самого POST, не на обновление пульса (оно может идти до 5 с)

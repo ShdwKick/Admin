@@ -3,10 +3,15 @@ import { confirm } from "../../../components/ConfirmDialog";
 import { EmptyState } from "../../../components/EmptyState";
 import { Button } from "../../../components/ui/button";
 import { HttpError, api } from "../../../lib/api";
-import { str } from "../../../lib/format";
+import { num, obj, str } from "../../../lib/format";
 import { toast } from "../../../lib/toast";
 import type { ToolProps } from "../tools";
-import { Facts, Field, InlineError, Row, ToolHead, num, obj, svcPath, useActionFail } from "./shared";
+import { Facts, Row } from "../../../components/Facts";
+import { Field } from "../../../components/Field";
+import { InlineError } from "../../../components/InlineError";
+import { ToolHead } from "../../../components/ToolHead";
+import { useActionFail } from "../../../lib/actionFail";
+import { svcPath } from "./shared";
 
 interface Found {
   id: string;
@@ -79,6 +84,16 @@ export default function MovieDelete({ service, onStatsChanged }: ToolProps) {
       toast("success", `Фильм ${label} удалён из библиотеки.`);
       onStatsChanged?.();
     } catch (e) {
+      // 404 на удалении — тот исход, которого человек и хотел: фильм уже убрали (гонка между «Найти» и «Удалить»).
+      if (e instanceof HttpError && e.status === 404) {
+        seq.current++;
+        setView({ kind: "none" });
+        setInput("");
+        toast("info", `Фильма ${label} в библиотеке уже нет.`);
+        onStatsChanged?.();
+        setDeleting(false);
+        return;
+      }
       const text = fail(e);
       if (text !== null) {
         toast("error", `Не получилось: ${text}`);

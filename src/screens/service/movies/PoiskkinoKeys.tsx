@@ -4,10 +4,12 @@ import { usePulse } from "../../../components/Shell";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import { AuthRequiredError, ForbiddenError, HttpError, api, errorMessage } from "../../../lib/api";
-import { formatDateTime, ms } from "../../../lib/format";
+import { formatDateTime, ms, num, obj } from "../../../lib/format";
 import { usePoll } from "../../../lib/poll";
 import type { ToolProps } from "../tools";
-import { Facts, Row, ToolHead, num, obj, svcPath } from "./shared";
+import { Facts, Row } from "../../../components/Facts";
+import { ToolHead } from "../../../components/ToolHead";
+import { svcPath } from "./shared";
 
 interface KeyRow {
   index: number;

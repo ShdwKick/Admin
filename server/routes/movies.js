@@ -16,7 +16,11 @@ async function handle(req, res, ctx) {
     const service = services.find(s => s.id === scanMatch[1]);
     if (!service) return json(res, 404, { error: "unknown_service" });
     try {
-      if (method === "GET") return json(res, 200, await callService(service, "/internal/library/scan"));
+      // cache: false — единственное место файла с обходом кэша. Экран опрашивает прогресс скана каждые 5 с, а кэш
+      // GET в callService живёт 10 с: через него до сервиса доходил бы каждый второй запрос. Это наблюдение реальности,
+      // а не снимок для экрана (см. описание cache: false в services.js), и до редизайна кэша не было вовсе.
+      // У очереди докачки и ключей автообновления нет — им кэш не мешает.
+      if (method === "GET") return json(res, 200, await callService(service, "/internal/library/scan", { cache: false }));
       const body = await readJsonBody(req);
       const data = await callService(service, "/internal/library/scan", { method: "POST", body });
       logSelf("info", "Admin-действие: запуск скана библиотеки", { service: service.id, by: admin.username, from: body.from, to: body.to });

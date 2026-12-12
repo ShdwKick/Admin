@@ -67,3 +67,9 @@ export function ms(v: unknown): number | null {
   const t = typeof v === "string" && v.trim() !== "" ? Date.parse(v) : v;
   return typeof t === "number" && Number.isFinite(t) && t > 0 ? t : null;
 }
+
+/** Число из поля сервиса: конечное число или null (строка, null, мусор — «нет данных», а не 0). */
+export const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+
+/** Ответ сервиса как объект: не объект (null, массив, строка) — пустой. */
+export const obj = (v: unknown): Record<string, unknown> => (v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
