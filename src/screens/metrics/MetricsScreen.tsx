@@ -194,7 +194,7 @@ function MetricsLive({ onForbidden }: { onForbidden: () => void }) {
       <div aria-busy={switching} className={cn("flex flex-col gap-4", switching && "opacity-60")}>
         {stale && (
           <p role="status" className="m-0 rounded-xl border border-warn-solid px-4 py-2 text-xs text-warn-text">
-            <span aria-hidden="true">◆ </span>Не удалось обновить: графики показаны за прежний период ({rangeLabel}).
+            <span aria-hidden="true">◆ </span>Не удалось обновить: графики показаны за прежний период ({rangeLabel}). Нажмите «Обновить» — другой период выбирать не нужно.
           </p>
         )}
         {services.map((s, i) => (

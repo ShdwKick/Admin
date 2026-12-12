@@ -9,10 +9,11 @@ async function handle(req, res, ctx) {
   // История /internal/stats по времени (см. план «Метрики») — из своей
   // metrics.db, без похода к самим сервисам: копится раз в час в
   // runHealthCheck. Тот же {services:[{id,name,…}]} формат массива, что
-  // и /api/overview — фронт уже умеет такой перебирать. points — ts +
-  // весь снимок stats_json, включая нечисловые поля (ключ ts внутри снимка не затирает метку: она идёт последней) (см.
-  // metricsSnapshotsSince) — фронт сам решает, что рисовать графиком, а
-  // что просто значением (тот же приём, что statsAndChartHtml уже
+  // и /api/overview — фронт уже умеет такой перебирать. points — это
+  // ts + весь снимок stats_json, включая нечисловые поля (см.
+  // metricsSnapshotsSince); ключ ts внутри самого снимка метку не
+  // затирает: она ставится последней. Что рисовать графиком, а что просто
+  // значением, решает фронт (тот же приём, что statsAndChartHtml уже
   // делает для "сейчас").
   if (p === "/api/metrics" && method === "GET") {
     const days = Math.min(365, Math.max(1, parseInt(url.searchParams.get("days") || "30", 10) || 30));
