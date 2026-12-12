@@ -8,7 +8,7 @@ import { usePoll } from "../../../lib/poll";
 import type { ToolProps } from "../tools";
 import { Facts, Row } from "../../../components/Facts";
 import { ToolHead } from "../../../components/ToolHead";
-import { svcPath } from "./shared";
+import { svcPath } from "../shared";
 
 type View = { kind: "loading" } | { kind: "error"; text: string } | { kind: "ok"; pending: number | null; oldest: number | null; apiUsage: string; at: number };
 

@@ -69,6 +69,9 @@ async function handle(req, res, ctx) {
       logSelf("info", "Admin-действие: добавлена картинка в библиотеку", { service: service.id, by: admin.username, title: body.title });
       return json(res, 200, data);
     } catch (e) {
+      // 413 сервиса — картинка больше его MAX_PHOTO_BYTES (переменная окружения Puzzle, через /internal/* её не
+      // достать): идёт наружу как 413, экран говорит про размер словами. Остальное — прежним 502.
+      if (e instanceof UpstreamError && e.status === 413) return json(res, 413, { error: "too_large" });
       return json(res, 502, { error: "upstream", message: e.message });
     }
   }

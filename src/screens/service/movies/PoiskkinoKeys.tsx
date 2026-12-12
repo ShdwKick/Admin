@@ -9,7 +9,7 @@ import { usePoll } from "../../../lib/poll";
 import type { ToolProps } from "../tools";
 import { Facts, Row } from "../../../components/Facts";
 import { ToolHead } from "../../../components/ToolHead";
-import { svcPath } from "./shared";
+import { svcPath } from "../shared";
 
 interface KeyRow {
   index: number;

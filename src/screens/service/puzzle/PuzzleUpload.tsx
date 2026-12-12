@@ -7,7 +7,7 @@ import { Button } from "../../../components/ui/button";
 import { useActionFail } from "../../../components/useActionFail";
 import { HttpError, api } from "../../../lib/api";
 import { formatNumber, num, obj, plural, str } from "../../../lib/format";
-import { svcPath } from "../movies/shared";
+import { svcPath } from "../shared";
 import { WRAP } from "./BulkBar";
 import { CategorySelect } from "./CategorySelect";
 import type { Category } from "./puzzleApi";
@@ -18,13 +18,21 @@ import type { Category } from "./puzzleApi";
  */
 export const MAX_BODY_BYTES = 6 * 1024 * 1024;
 
+/**
+ * Второй предел — собственный у Puzzle: `MAX_PHOTO_BYTES`, по умолчанию 4 МиБ, отказ 413. Это переменная окружения
+ * сервиса, через /internal/* её не достать, поэтому истинный предел Админка знать не может. Берём меньший из двух
+ * (4 МиБ файла < 4,5 МиБ, которые пропускает тело Админки) и намеренно консервативно: поднимут `MAX_PHOTO_BYTES` —
+ * Админка просто останется строже; опустят ниже — отказ сервиса дойдёт до человека (см. ветку 413 в submit).
+ */
+export const PUZZLE_MAX_FILE_BYTES = 4 * 1024 * 1024;
+
 const encoder = new TextEncoder();
 const bodyBytes = (json: string) => encoder.encode(json).length;
 
 /** Сколько байт самого файла ещё влезает в тело при данных полях (ширина/высота берутся с запасом: пять цифр). */
 export function maxFileBytes(title: string, categoryId: string): number {
   const rest = bodyBytes(JSON.stringify({ title, imageBase64: "", width: 99999, height: 99999, categoryId }));
-  return Math.max(0, Math.floor((MAX_BODY_BYTES - rest) / 4) * 3);
+  return Math.min(Math.max(0, Math.floor((MAX_BODY_BYTES - rest) / 4) * 3), PUZZLE_MAX_FILE_BYTES);
 }
 
 // Размер файла округляется вверх, предел вниз: иначе у файла на пару байт больше предела сообщение вышло бы
@@ -34,7 +42,7 @@ const mbUp = (bytes: number) => formatNumber(Math.ceil((bytes / MIB) * 100) / 10
 const mbDown = (bytes: number) => formatNumber(Math.floor((bytes / MIB) * 100) / 100);
 
 function tooBig(fileBytes: number, limit: number): string {
-  return `Файл слишком большой: ${mbUp(fileBytes)} МБ, а можно не больше ${mbDown(limit)} МБ. Картинка уходит внутри запроса и вырастает примерно на треть, поэтому предел меньше, чем у обычного файла.`;
+  return `Файл слишком большой: ${mbUp(fileBytes)} МБ, а можно не больше ${mbDown(limit)} МБ. Это предел библиотеки Puzzle.`;
 }
 
 function readImageAsBase64(file: File): Promise<{ base64: string; width: number; height: number }> {
@@ -92,7 +100,7 @@ export default function PuzzleUpload({ serviceId, categories, onUploaded }: Prop
       const { base64, width, height } = await readImageAsBase64(file);
       const body = JSON.stringify({ title: t, imageBase64: base64, width, height, categoryId });
       // Вторая проверка — по настоящему телу, до отправки: иначе человек ждал бы до 20 секунд ради отказа сервера.
-      if (bodyBytes(body) > MAX_BODY_BYTES) {
+      if (file.size > maxFileBytes(t, categoryId) || bodyBytes(body) > MAX_BODY_BYTES) {
         const limit = maxFileBytes(t, categoryId);
         setFileError(tooBig(file.size, limit));
         setBusy(false);
@@ -108,8 +116,9 @@ export default function PuzzleUpload({ serviceId, categories, onUploaded }: Prop
       onUploaded();
     } catch (e) {
       const text = fail(e);
-      // 413: сервис (или nginx) отказал по размеру, хотя предварительный расчёт пропустил, — говорим прямо.
-      if (text !== null) setResult({ kind: "error", text: e instanceof HttpError && e.status === 413 ? "Сервис отказал: файл слишком большой." : text });
+      // 413: отказал по размеру сам сервис (Admin пробрасывает его статус) или nginx, хотя наш расчёт файл пропустил, —
+      // значит владелец опустил предел ниже наших 4 МиБ. Говорим прямо, а не «HTTP 413».
+      if (text !== null) setResult({ kind: "error", text: e instanceof HttpError && e.status === 413 ? "Сервис отказал: файл слишком большой. Предел сервиса меньше, чем мы предполагали, — выберите файл поменьше." : text });
     }
     setBusy(false);
   };

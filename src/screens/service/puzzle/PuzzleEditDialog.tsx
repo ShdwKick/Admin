@@ -12,9 +12,7 @@ import { ServiceImage } from "../../moderation/Photo";
 import { imageSrc } from "../../moderation/items";
 import { IMAGE_ICON, TEXT_ICON } from "./BulkBar";
 import { CategorySelect } from "./CategorySelect";
-import { IN_USE_TEXT, MODE_LABEL, confirmDeleteOne, deletePuzzle, savePuzzle, suggestTitle, type Category, type Puzzle, type SuggestMode, type Suggestion } from "./puzzleApi";
-
-const EMPTY_TITLE = "Название не может быть пустым.";
+import { EMPTY_TITLE, IN_USE_TEXT, MODE_LABEL, confirmDeleteOne, deletePuzzle, savePuzzle, suggestTitle, type Category, type Puzzle, type SuggestMode, type Suggestion } from "./puzzleApi";
 
 interface Props {
   serviceId: string;

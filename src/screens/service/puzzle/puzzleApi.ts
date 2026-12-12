@@ -1,6 +1,6 @@
 import { HttpError, api } from "../../../lib/api";
 import { ms, num, obj, str } from "../../../lib/format";
-import { svcPath } from "../movies/shared";
+import { svcPath } from "../shared";
 
 /** Картинка библиотеки (группа вариантов сложности одной загрузки): строка ответа `GET /puzzles`. */
 export interface Puzzle {
@@ -97,6 +97,8 @@ export async function deletePuzzle(sid: string, pid: string): Promise<"ok" | "in
     throw e;
   }
 }
+
+export const EMPTY_TITLE = "Название не может быть пустым.";
 
 export const IN_USE_TEXT = "Этим пазлом уже играли в комнате — удалить нельзя.";
 

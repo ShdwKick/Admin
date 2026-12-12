@@ -50,7 +50,16 @@ export interface DataColumn<T> {
 }
 
 const STICKY = "sticky right-0 z-[1] bg-card group-data-[overflow=true]/tbl:shadow-[-10px_0_8px_-8px_rgba(0,0,0,0.3)]";
-const STICKY_CELL = `${STICKY} ${ROW_TINT}`;
+/**
+ * Закрепление только от ширины окна (stickyRightFrom): ниже порога колонка обычная и достаётся прокруткой внутри
+ * таблицы. Классы записаны литералами по одному на порог — Tailwind не генерирует утилиты из собранных строк.
+ */
+const STICKY_FROM = {
+  900: "min-[900px]:sticky min-[900px]:right-0 min-[900px]:z-[1] min-[900px]:bg-card min-[900px]:group-data-[overflow=true]/tbl:shadow-[-10px_0_8px_-8px_rgba(0,0,0,0.3)]",
+} as const;
+type StickyFrom = keyof typeof STICKY_FROM;
+const stickyClass = (from: StickyFrom | undefined) => (from ? STICKY_FROM[from] : STICKY);
+const STICKY_CELL = ROW_TINT;
 
 /** Цвет подсветки → инлайновая переменная строки; пустая строка и пробелы — то же, что без цвета. */
 function rowTintStyle(tint: string | undefined): CSSProperties | undefined {
@@ -109,6 +118,12 @@ interface DataTableProps<T extends RowData> {
    * при горизонтальной прокрутке, экран сам делает `sticky left-0`.
    */
   rowDetail?: (row: T) => ReactNode;
+  /**
+   * Закреплять колонки с stickyRight только от этой ширины окна (px); ниже — обычные. Нужно, когда рядом
+   * боковая панель и закреплённая колонка действий съедала бы почти всю видимую часть таблицы. Без опции
+   * закрепление всегда (как у остальных таблиц).
+   */
+  stickyRightFrom?: StickyFrom;
 }
 
 /**
@@ -116,7 +131,7 @@ interface DataTableProps<T extends RowData> {
  * Поле поиска и фильтры в таблицу НЕ входят — это дело экрана. Колонка без
  * value (меню «⋯») не сортируется.
  */
-export function DataTable<T extends RowData>({ columns, rows, getRowId, label, initialSort, empty, rowTint, onRowClick, rowClickable, rowClickTitle, rowDetail }: DataTableProps<T>) {
+export function DataTable<T extends RowData>({ columns, rows, getRowId, label, initialSort, empty, rowTint, onRowClick, rowClickable, rowClickTitle, rowDetail, stickyRightFrom }: DataTableProps<T>) {
   // Перевод наших колонок в колонки библиотеки — единственное место, знающее её имена.
   const tableColumns = useMemo(() => {
     const helper = createColumnHelper<typeof features, T>();
@@ -177,7 +192,7 @@ export function DataTable<T extends RowData>({ columns, rows, getRowId, label, i
                 return (
                   <TableHead
                     key={header.id}
-                    className={byId.get(header.column.id)?.stickyRight ? STICKY : undefined}
+                    className={byId.get(header.column.id)?.stickyRight ? stickyClass(stickyRightFrom) : undefined}
                     aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : canSort ? "none" : undefined}
                   >
                     {header.isPlaceholder ? null : canSort ? (
@@ -207,23 +222,27 @@ export function DataTable<T extends RowData>({ columns, rows, getRowId, label, i
         <TableBody>
           {bodyRows.map(row => {
             const detail = rowDetail?.(row.original);
+            // Пустая строка, null, undefined и false — «врезки нет».
+            const hasDetail = detail !== null && detail !== undefined && detail !== false && detail !== "";
+            const cells = row.getAllCells();
+            const clickable = !!onRowClick && (rowClickable?.(row.original) ?? true);
             return (
               <Fragment key={row.id}>
                 <TableRow
                   style={rowTintStyle(rowTint?.(row.original))}
-                  {...(onRowClick && (rowClickable?.(row.original) ?? true)
-                    ? { className: "cursor-pointer", title: rowClickTitle, onClick: () => onRowClick(row.original) }
-                    : {})}
+                  // Врезка продолжает свою строку: разделитель между ними убираем, остаётся только под врезкой.
+                  className={cn(clickable && "cursor-pointer", hasDetail && "border-b-0")}
+                  {...(clickable ? { title: rowClickTitle, onClick: () => onRowClick(row.original) } : {})}
                 >
-                  {row.getAllCells().map(cell => (
-                    <TableCell key={cell.id} className={byId.get(cell.column.id)?.stickyRight ? STICKY_CELL : undefined}>
+                  {cells.map(cell => (
+                    <TableCell key={cell.id} className={byId.get(cell.column.id)?.stickyRight ? cn(stickyClass(stickyRightFrom), STICKY_CELL) : undefined}>
                       <table.FlexRender cell={cell} />
                     </TableCell>
                   ))}
                 </TableRow>
-                {detail != null && detail !== false && (
+                {hasDetail && (
                   <TableRow>
-                    <TableCell colSpan={columns.length} className="py-2">{detail}</TableCell>
+                    <TableCell colSpan={cells.length} className="py-2">{detail}</TableCell>
                   </TableRow>
                 )}
               </Fragment>

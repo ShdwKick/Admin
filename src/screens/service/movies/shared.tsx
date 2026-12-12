@@ -1,9 +1,6 @@
 import { Facts, Row } from "../../../components/Facts";
 import { formatNumber, num } from "../../../lib/format";
 
-/** Адрес ручки Админки для сервиса: `/api/services/<id>/<rest>`. rest — без ведущего «/». */
-export const svcPath = (serviceId: string, rest: string) => `/api/services/${encodeURIComponent(serviceId)}/${rest}`;
-
 /** Результат импорта (подборки или по параметрам): поля ответа сервиса, предупреждения про квоту и про пропуски. */
 export function ImportResult({ data, kind }: { data: Record<string, unknown>; kind: "collection" | "filter" }) {
   const partial = data.partial === true;

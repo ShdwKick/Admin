@@ -13,7 +13,7 @@ import { Field } from "../../../components/Field";
 import { InlineError } from "../../../components/InlineError";
 import { ToolHead } from "../../../components/ToolHead";
 import { useActionFail } from "../../../components/useActionFail";
-import { svcPath } from "./shared";
+import { svcPath } from "../shared";
 
 /** Как часто опрашиваем прогресс, пока скан идёт (как у старой панели). Только для скана: «минимум 10 с» — правило про логи. */
 const SCAN_POLL_MS = 5000;

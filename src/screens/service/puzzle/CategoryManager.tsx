@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useActionFail } from "../../../components/useActionFail";
 import { api } from "../../../lib/api";
 import { toast } from "../../../lib/toast";
-import { svcPath } from "../movies/shared";
+import { svcPath } from "../shared";
 import { STATUS_SUFFIX } from "./CategorySelect";
 import type { Category } from "./puzzleApi";
 

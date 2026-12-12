@@ -7,7 +7,8 @@ import { Field } from "../../../components/Field";
 import { InlineError } from "../../../components/InlineError";
 import { ToolHead } from "../../../components/ToolHead";
 import { useActionFail } from "../../../components/useActionFail";
-import { ImportResult, svcPath } from "./shared";
+import { svcPath } from "../shared";
+import { ImportResult } from "./shared";
 
 /** Значения формы по умолчанию — как у старой панели. */
 const DEFAULTS = { yearFrom: "2018", yearTo: "", votesKpMin: "3000", ratingKpMin: "", genre: "", limit: "250" };

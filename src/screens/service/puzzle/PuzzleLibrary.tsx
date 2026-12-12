@@ -12,11 +12,13 @@ import { cn } from "../../../lib/utils";
 import type { ToolProps } from "../tools";
 import BulkBar, { WRAP } from "./BulkBar";
 import CategoryManager, { type CategoriesView } from "./CategoryManager";
+import { selectCls } from "./CategorySelect";
 import GigaReview, { type SuggestResult } from "./GigaReview";
 import PuzzleEditDialog from "./PuzzleEditDialog";
 import PuzzleUpload from "./PuzzleUpload";
-import { PUZZLE_COLUMNS, PuzzleRowsContext, SuggestionPreview, type PuzzleRowsApi } from "./PuzzleTable";
+import { PUZZLE_COLUMNS, PuzzleRowsContext, RowsStore, SuggestionPreview, useStoreSlice, type PuzzleRowActions, type PuzzleRowsApi } from "./PuzzleTable";
 import {
+  EMPTY_TITLE,
   IN_USE_TEXT,
   confirmDeleteMany,
   confirmDeleteOne,
@@ -27,7 +29,7 @@ import {
   savePuzzle,
   setPuzzleCategory,
   suggestTitle,
-  type Draft,
+  type Category,
   type Puzzle,
   type SuggestMode,
   type Suggestion,
@@ -64,7 +66,7 @@ function ReportView({ report }: { report: Report | null }) {
   );
 }
 
-const EMPTY_TITLE = "Название не может быть пустым.";
+const NO_CATEGORIES: Category[] = [];
 const DIRTY_TINT = "color-mix(in srgb, var(--warn-solid) 10%, transparent)";
 
 /**
@@ -76,10 +78,12 @@ export default function PuzzleLibrary({ service, onStatsChanged }: ToolProps) {
   const fail = useActionFail();
   const [cats, setCats] = useState<CategoriesView>({ kind: "loading" });
   const [list, setList] = useState<ListView>({ kind: "loading" });
-  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
-  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
-  const [rowBusy, setRowBusy] = useState<ReadonlySet<string>>(() => new Set());
-  const [suggesting, setSuggesting] = useState<ReadonlySet<string>>(() => new Set());
+  // Правки, отметки и «занято» по строкам живут в RowsStore: ячейка перерисовывается только по своему срезу.
+  const [store] = useState(() => new RowsStore());
+  const [drafts, setDrafts] = useStoreSlice(store, "drafts");
+  const [selected, setSelected] = useStoreSlice(store, "selected");
+  const [rowBusy, setRowBusy] = useStoreSlice(store, "busy");
+  const [suggesting, setSuggesting] = useStoreSlice(store, "suggesting");
   const [previews, setPreviews] = useState<Record<string, Suggestion>>({});
   const [search, setSearch] = useState("");
   const [filterCat, setFilterCat] = useState("");
@@ -88,7 +92,7 @@ export default function PuzzleLibrary({ service, onStatsChanged }: ToolProps) {
   const [bulkReport, setBulkReport] = useState<Report | null>(null);
   const [review, setReview] = useState<SuggestResult[] | null>(null);
   /** Идёт массовое действие: чекбоксы, кнопки строк и панель выключены, чтобы набор не менялся из-под него. */
-  const [locked, setLocked] = useState(false);
+  const [locked, setLocked] = useStoreSlice(store, "locked");
 
   const listSeq = useRef(0);
   const catsSeq = useRef(0);
@@ -140,7 +144,7 @@ export default function PuzzleLibrary({ service, onStatsChanged }: ToolProps) {
     // Один раз на открытие: смена fail/sid без перемонтирования не бывает (страница сервиса монтирует инструмент по адресу).
   }, []);
 
-  const categories = cats.kind === "ok" ? cats.items : [];
+  const categories = cats.kind === "ok" ? cats.items : NO_CATEGORIES;
   const approved = useMemo(() => (cats.kind === "ok" ? cats.items : []).filter(c => c.status === "approved"), [cats]);
   const puzzles = useMemo(() => (list.kind === "ok" ? list.puzzles : []), [list]);
 
@@ -165,6 +169,13 @@ export default function PuzzleLibrary({ service, onStatsChanged }: ToolProps) {
   }, [cats, filterCat, approved]);
 
   const dirtyPuzzles = useMemo(() => puzzles.filter(p => rowState(p, drafts[p.id]).dirty), [puzzles, drafts]);
+
+  // Несохранённые правки в строках, которых сейчас не видно (фильтр): счётчик и «Сохранить изменения» их включают, поэтому
+  // скажем об этом словами — иначе на экране ноль подсвеченных строк при активной кнопке с числом.
+  const hiddenDirty = useMemo(() => {
+    const shown = new Set(visible.map(p => p.id));
+    return dirtyPuzzles.filter(p => !shown.has(p.id)).length;
+  }, [dirtyPuzzles, visible]);
 
   const patchPuzzle = (id: string, title: string, categoryId: string) =>
     setList(l => (l.kind === "ok" ? { ...l, puzzles: l.puzzles.map(p => (p.id === id ? { ...p, title, categoryId: categoryId || null } : p)) } : l));
@@ -385,14 +396,9 @@ export default function PuzzleLibrary({ service, onStatsChanged }: ToolProps) {
 
   // ── Разметка ──────────────────────────────────────────────────────────────
 
-  const api: PuzzleRowsApi = {
-    baseUrl: service.baseUrl,
-    categories,
-    drafts,
-    selected,
-    busy: rowBusy,
-    suggesting,
-    locked,
+  // Действия строк читают свежие обработчики через ref, а сам объект один на всю жизнь экрана: контекст не
+  // меняется от ввода в строке, и таблица не перерисовывается целиком.
+  const handlers: PuzzleRowActions = {
     // Новая правка — прежний итог «Сохранено N» уже не про текущее состояние строк.
     setTitle: (id, v) => {
       setSaveReport(null);
@@ -412,6 +418,21 @@ export default function PuzzleLibrary({ service, onStatsChanged }: ToolProps) {
     suggest: p => void suggestRow(p),
     remove: p => void removeRow(p),
   };
+  const handlersRef = useRef(handlers);
+  handlersRef.current = handlers;
+  const actions = useMemo<PuzzleRowActions>(
+    () => ({
+      setTitle: (id, v) => handlersRef.current.setTitle(id, v),
+      setCategory: (id, v) => handlersRef.current.setCategory(id, v),
+      toggle: (id, on) => handlersRef.current.toggle(id, on),
+      open: p => handlersRef.current.open(p),
+      save: p => handlersRef.current.save(p),
+      suggest: p => handlersRef.current.suggest(p),
+      remove: p => handlersRef.current.remove(p),
+    }),
+    [],
+  );
+  const rowsApi = useMemo<PuzzleRowsApi>(() => ({ store, baseUrl: service.baseUrl, categories: cats.kind === "ok" ? cats.items : NO_CATEGORIES, actions }), [store, service.baseUrl, cats, actions]);
 
   const allSelected = visible.length > 0 && visible.every(p => selected.has(p.id));
   const someSelected = !allSelected && visible.some(p => selected.has(p.id));
@@ -434,7 +455,7 @@ export default function PuzzleLibrary({ service, onStatsChanged }: ToolProps) {
           <Input className="w-48 max-w-full" aria-label="Поиск по названию" placeholder="Поиск по названию" value={search} onChange={e => setSearch(e.target.value)} />
           <select
             aria-label="Фильтр по категории"
-            className="h-8 w-44 max-w-full rounded-lg border border-card-border bg-card px-2 text-[13px] text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-flame-tip"
+            className={cn(selectCls, "w-44 max-w-full")}
             value={filterCat}
             onChange={e => setFilterCat(e.target.value)}
           >
@@ -456,6 +477,11 @@ export default function PuzzleLibrary({ service, onStatsChanged }: ToolProps) {
             Сохранить изменения ({dirtyPuzzles.length})
           </Button>
         </div>
+        {hiddenDirty > 0 && (
+          <p role="status" className="m-0 rounded-xl border border-warn-solid px-4 py-2 text-[13px] text-warn-text">
+            Несохранённых строк всего {dirtyPuzzles.length}, из них скрыто фильтром — {hiddenDirty}. «Сохранить изменения» сохранит и скрытые.
+          </p>
+        )}
         <ReportView report={saveReport} />
 
         <BulkBar count={selected.size} categories={categories} busy={locked} onApplyCategory={id => void bulkCategory(id)} onSuggest={m => void bulkSuggest(m)} onDelete={() => void bulkDelete()} />
@@ -467,12 +493,12 @@ export default function PuzzleLibrary({ service, onStatsChanged }: ToolProps) {
           <EmptyState kind="error" title="Не получилось загрузить список" text={list.text} action={{ label: "Повторить", onClick: () => { setList({ kind: "loading" }); void loadList(); } }} />
         )}
         {list.kind === "ok" && (
-          <PuzzleRowsContext.Provider value={api}>
-            {/* Уже 900 px закреплённая колонка действий съедала бы почти всю видимую часть таблицы (рядом боковая панель): ниже этой ширины она обычная и достаётся прокруткой внутри таблицы. */}
-            <div className="min-w-0 max-[900px]:[&_.sticky]:static">
+          <PuzzleRowsContext.Provider value={rowsApi}>
             <DataTable
               label="Пазлы библиотеки"
               columns={PUZZLE_COLUMNS}
+              // Рядом боковая панель: от 900 px закреплённые действия не съедают таблицу, ниже — прокрутка внутри таблицы.
+              stickyRightFrom={900}
               rows={visible}
               getRowId={p => p.id}
               rowTint={p => (rowState(p, drafts[p.id]).changed ? DIRTY_TINT : undefined)}
@@ -486,7 +512,6 @@ export default function PuzzleLibrary({ service, onStatsChanged }: ToolProps) {
                   : <EmptyState kind="empty" title="Пока ничего не добавлено" text="Добавьте картинку формой выше или импортом с Pexels." />
               }
             />
-            </div>
           </PuzzleRowsContext.Provider>
         )}
       </section>

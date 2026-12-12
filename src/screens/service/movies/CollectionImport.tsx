@@ -13,7 +13,8 @@ import { Field } from "../../../components/Field";
 import { InlineError } from "../../../components/InlineError";
 import { ToolHead } from "../../../components/ToolHead";
 import { useActionFail } from "../../../components/useActionFail";
-import { ImportResult, svcPath } from "./shared";
+import { svcPath } from "../shared";
+import { ImportResult } from "./shared";
 
 interface Collection {
   id: string;

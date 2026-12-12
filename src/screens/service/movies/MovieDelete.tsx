@@ -11,7 +11,7 @@ import { Field } from "../../../components/Field";
 import { InlineError } from "../../../components/InlineError";
 import { ToolHead } from "../../../components/ToolHead";
 import { useActionFail } from "../../../components/useActionFail";
-import { svcPath } from "./shared";
+import { svcPath } from "../shared";
 
 interface Found {
   id: string;
