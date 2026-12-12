@@ -1,6 +1,7 @@
 "use strict";
 /** Библиотека фильмов: скан, карточка, очередь деталей, ключи poiskkino, подборки, импорт по параметрам. */
 const { json, readJsonBody } = require("../http");
+const { UpstreamError } = require("../services");
 
 /** @returns {Promise<boolean>} true, если маршрут обработан (json() возвращает true). */
 async function handle(req, res, ctx) {
@@ -39,8 +40,8 @@ async function handle(req, res, ctx) {
 
   // Карточка фильма + удаление из библиотеки (сейчас реализовано только
   // у Movies, см. её server.js /internal/movies/:id) — тот же принцип,
-  // что у library/scan выше: не все сервисы это умеют, 404 от сервиса
-  // уходит наверх как upstream-ошибка. GET — посмотреть, что удаляем
+  // что у library/scan выше: не все сервисы это умеют (но 404 здесь —
+  // «фильма нет», см. catch ниже). GET — посмотреть, что удаляем
   // (название + счётчики использования), DELETE — сама отдача может
   // прийти 409 «используется», это не баг прокси — см. callService,
   // причина долетает в e.message.
@@ -54,6 +55,11 @@ async function handle(req, res, ctx) {
       if (method === "DELETE") logSelf("info", "Admin-действие: удаление фильма из библиотеки", { service: service.id, by: admin.username, kinopoiskId: kpId });
       return json(res, 200, data);
     } catch (e) {
+      // 404 сервиса («фильма с таким kinopoisk_id нет в кэше») — обычный исход поиска по id, а не авария:
+      // наружу как 404 {error:"not_found"}, остальное (сервис лежит, таймаут, 409, 500) — прежним 502.
+      // Экран различает по СТАТУСУ. Остальные обработчики файла так НЕ делают: там 404 сервиса значит
+      // «сервис не умеет эту ручку», а библиотека показывается только у Movies, где все ручки есть.
+      if (e instanceof UpstreamError && e.status === 404) return json(res, 404, { error: "not_found" });
       return json(res, 502, { error: "upstream", message: e.message });
     }
   }
