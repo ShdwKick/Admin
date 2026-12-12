@@ -1,4 +1,4 @@
-import { Navigate, createBrowserRouter, useParams, useRouteError } from "react-router-dom";
+import { Navigate, createBrowserRouter, useRouteError } from "react-router-dom";
 import { EmptyState } from "./components/EmptyState";
 import { Shell } from "./components/Shell";
 import PeopleScreen from "./screens/people/PeopleScreen";
@@ -6,9 +6,10 @@ import LogsScreen from "./screens/logs/LogsScreen";
 import ModerationScreen from "./screens/moderation/ModerationScreen";
 import MetricsScreen from "./screens/metrics/MetricsScreen";
 import PulseScreen from "./screens/pulse/PulseScreen";
+import ServiceScreen from "./screens/service/ServiceScreen";
 import type { Pulse } from "./lib/types";
 
-// Экраны — в задачах 4 и 6–9, страницы сервисов — в 10 и далее. Пока везде
+// Экраны — в задачах 4 и 6–10. Пока везде
 // заглушка с названием, чтобы меню и маршруты уже можно было проверить.
 function Placeholder({ title }: { title: string }) {
   return (
@@ -17,11 +18,6 @@ function Placeholder({ title }: { title: string }) {
       <p className="text-ink-dim">Раздел в разработке</p>
     </>
   );
-}
-
-function ServicePlaceholder() {
-  const { id, tool } = useParams();
-  return <Placeholder title={tool ? `Сервис ${id} · ${tool}` : `Сервис ${id}`} />;
 }
 
 /**
@@ -78,8 +74,8 @@ export function createRouter(initial: Pulse) {
             { path: "logs", element: <LogsScreen /> },
             { path: "metrics", element: <MetricsScreen /> },
             { path: "people", element: <PeopleScreen /> },
-            { path: "services/:id", element: <ServicePlaceholder /> },
-            { path: "services/:id/:tool", element: <ServicePlaceholder /> },
+            { path: "services/:id", element: <ServiceScreen /> },
+            { path: "services/:id/:tool", element: <ServiceScreen /> },
             { path: "*", element: <Placeholder title="Такой страницы нет" /> },
           ],
         },

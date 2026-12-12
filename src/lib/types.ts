@@ -172,3 +172,38 @@ export interface ModerationResponse {
   queues: ModerationQueue[];
   failed: ModerationFailure[];
 }
+
+// ───────────────────────── Страница сервиса ─────────────────────────
+
+/**
+ * GET /api/services/:id/stats. Лежащий сервис — НЕ ошибка HTTP: ответ 200 с ok:false и текстом
+ * причины. baseUrl и stats есть только при ok:true; адрес сервиса для картинок на лежащем сервисе
+ * берётся из пульса (PulseService.baseUrl приходит всегда).
+ */
+export type ServiceStatsResponse =
+  | { id: string; name: string; ok: true; baseUrl: string; stats: Record<string, unknown> }
+  | { id: string; name: string; ok: false; error: string };
+
+/**
+ * Комната из GET /api/services/:id/rooms ({ rooms: Room[] }) — ответ сервиса как есть, формы у нас
+ * нет: поля читаются через проверку типа (screens/service/RoomsTool.tsx). Сервис, у которого нет
+ * /internal/rooms, даёт 404 (не 502): «такого нет», а не сбой.
+ */
+export interface Room {
+  id?: unknown;
+  title?: unknown;
+  destination?: unknown;
+  status?: unknown;
+  membersCount?: unknown;
+  placesCount?: unknown;
+  joinCode?: unknown;
+  createdAt?: unknown;
+}
+
+/** GET /api/services/:id/rooms/:roomId (пока только Puzzle). Все поля — как отдал сервис. */
+export interface RoomDetail {
+  room?: { joinCode?: unknown; createdAt?: unknown };
+  members?: { name?: unknown; username?: unknown; userId?: unknown; role?: unknown; joinedAt?: unknown }[];
+  sessions?: { imageUrl?: unknown; title?: unknown; piecesPlaced?: unknown; piecesTotal?: unknown; completedAt?: unknown; startedAt?: unknown }[];
+  addedPuzzles?: { imageUrl?: unknown; title?: unknown; addedAt?: unknown }[];
+}

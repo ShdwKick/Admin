@@ -1,6 +1,19 @@
 "use strict";
 /** Puzzle: комнаты, библиотека картинок, категории, названия, обратная связь. */
 const { json, readJsonBody } = require("../http");
+const { UpstreamError } = require("../services");
+
+/**
+ * Ответ на сбой «комнатных» ручек. 404 самого сервиса («у меня нет /internal/rooms» или «такой
+ * комнаты нет») уходит наружу как 404 {error:"unsupported"}, всё остальное (сервис лежит, таймаут,
+ * 500) — прежним 502. Экран различает их по СТАТУСУ, а не по тексту сообщения: первое — «у этого
+ * сервиса такого нет» (спокойно), второе — ошибка с «Повторить». Статус берётся из
+ * UpstreamError.status; сетевая ошибка и таймаут — обычный Error без статуса, это всегда 502.
+ */
+function roomsFailure(res, e) {
+  if (e instanceof UpstreamError && e.status === 404) return json(res, 404, { error: "unsupported" });
+  return json(res, 502, { error: "upstream", message: e.message });
+}
 
 /** @returns {Promise<boolean>} true, если маршрут обработан (json() возвращает true). */
 async function handle(req, res, ctx) {
@@ -8,7 +21,7 @@ async function handle(req, res, ctx) {
 
   // Список "комнат" (общих групп с кодом приглашения — trips у Trip, rooms у
   // Movies, если появится). Не все сервисы это реализуют — тогда сервис
-  // просто ответит 404 на /internal/rooms, и это уйдёт как upstream-ошибка.
+  // ответит 404 на /internal/rooms, и это уйдёт наружу как 404 (см. roomsFailure).
   const roomsMatch = p.match(/^\/api\/services\/([\w-]+)\/rooms$/);
   if (roomsMatch && method === "GET") {
     const service = services.find(s => s.id === roomsMatch[1]);
@@ -16,14 +29,14 @@ async function handle(req, res, ctx) {
     try {
       return json(res, 200, await callService(service, "/internal/rooms"));
     } catch (e) {
-      return json(res, 502, { error: "upstream", message: e.message });
+      return roomsFailure(res, e);
     }
   }
 
   // Подробности одной комнаты (клик по строке на вкладке «Комнаты», см.
   // Admin/assets/app.js openRoomModal) — тот же принцип, что у /rooms
   // выше: не все сервисы это умеют (сейчас только Puzzle), тогда просто
-  // 404 от сервиса уходит наверх как upstream-ошибка.
+  // 404 от сервиса уходит наверх как 404 (см. roomsFailure).
   const roomDetailMatch = p.match(/^\/api\/services\/([\w-]+)\/rooms\/([\w-]+)$/);
   if (roomDetailMatch && method === "GET") {
     const service = services.find(s => s.id === roomDetailMatch[1]);
@@ -31,7 +44,7 @@ async function handle(req, res, ctx) {
     try {
       return json(res, 200, await callService(service, `/internal/rooms/${encodeURIComponent(roomDetailMatch[2])}`));
     } catch (e) {
-      return json(res, 502, { error: "upstream", message: e.message });
+      return roomsFailure(res, e);
     }
   }
 

@@ -45,14 +45,22 @@ function withIds(entries: LogEntry[]): Row[] {
 export default function LogsScreen() {
   const [forbidden, setForbidden] = useState(false);
   if (forbidden) return <ForbiddenGate />;
-  return <LogsLive onForbidden={() => setForbidden(true)} />;
+  return <LogsView onForbidden={() => setForbidden(true)} />;
 }
 
 interface Loaded { entries: LogEntry[]; failed: LogsResponse["failed"]; key: string; at: number }
 
-function LogsLive({ onForbidden }: { onForbidden: () => void }) {
+/**
+ * Сам лог: фильтры, опрос, таблица. Без serviceId — сводный экран «Логи». С serviceId — лог одного
+ * сервиса на его странице (screens/service/ServiceLogsTool): тот же код, запрос с самого начала несёт
+ * services=<id>, ряда выбора сервисов и колонки «Сервис» нет, заголовка нет (он у страницы сервиса),
+ * «Сбросить фильтры» возвращает к этому сервису, а не ко всем. Сервис на другой id пересоздают
+ * целиком (key): serviceId читается при монтировании.
+ * onForbidden — 403 заменяет не экран, а то, что решит вызывающий (оболочку или экран «Логи»).
+ */
+export function LogsView({ onForbidden, serviceId }: { onForbidden: () => void; serviceId?: string }) {
   const { pulse } = usePulse();
-  const filters = useLogFilters();
+  const filters = useLogFilters(serviceId);
   const { query, auto, intervalMs } = filters;
   const [data, setData] = useState<Loaded | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -71,8 +79,8 @@ function LogsLive({ onForbidden }: { onForbidden: () => void }) {
   const { keepServices } = filters;
   useEffect(() => {
     // Пустой пульс — «ещё не знаем», а не «сервисов нет»: «Админка» в списке есть всегда, так что проверять надо сам пульс.
-    if (pulse.services.length > 0) keepServices(services.map(x => x.id));
-  }, [services, pulse.services.length, keepServices]);
+    if (!serviceId && pulse.services.length > 0) keepServices(services.map(x => x.id));
+  }, [services, pulse.services.length, keepServices, serviceId]);
   const nameOf = (id: string) => services.find(s => s.id === id)?.name ?? id;
   // В плашке отказа имя берём из конфига: отказ относится к сервису, а не к логу Админки.
   const failedName = (id: string) => pulse.services.find(s => s.id === id)?.name ?? nameOf(id);
@@ -144,16 +152,19 @@ function LogsLive({ onForbidden }: { onForbidden: () => void }) {
           return <span className={cn("inline-block min-w-[6.5rem] whitespace-nowrap rounded border px-1.5 text-center text-[11px] leading-[18px]", v.cls)}>{v.word}</span>;
         },
       },
-      {
-        id: "service",
-        header: "Сервис",
-        cell: r => (
-          <span className="flex items-center gap-2 whitespace-nowrap text-[12.5px]">
-            <span className="text-[15px]"><ServiceMarkSlot id={r.serviceId} /></span>
-            {nameOf(r.serviceId)}
-          </span>
-        ),
-      },
+      // На странице сервиса колонка была бы одним и тем же словом в каждой строке.
+      ...(serviceId
+        ? []
+        : [{
+            id: "service",
+            header: "Сервис",
+            cell: (r: Row) => (
+              <span className="flex items-center gap-2 whitespace-nowrap text-[12.5px]">
+                <span className="text-[15px]"><ServiceMarkSlot id={r.serviceId} /></span>
+                {nameOf(r.serviceId)}
+              </span>
+            ),
+          }]),
       {
         id: "message",
         header: "Сообщение",
@@ -170,13 +181,13 @@ function LogsLive({ onForbidden }: { onForbidden: () => void }) {
         },
       },
     ],
-    [services],
+    [services, serviceId],
   );
 
   const stale = data !== null && data.key !== key && !switching;
   const failed = data?.failed ?? [];
   const n = rows.length;
-  const filtered = isFiltered(query);
+  const filtered = isFiltered(query, serviceId);
 
   let body;
   if (loadError !== null) {
@@ -188,14 +199,16 @@ function LogsLive({ onForbidden }: { onForbidden: () => void }) {
       <div aria-busy={switching} className={cn(switching && "opacity-60")}>
         {stale && <p role="status" className="m-0 border-b border-card-border px-4 py-2 text-xs text-warn-text"><span aria-hidden="true">◆ </span>Не удалось обновить: список показан для прежних фильтров.</p>}
         <DataTable
-          label="Сводный лог"
+          label={serviceId ? "Лог сервиса" : "Сводный лог"}
           columns={columns}
           rows={rows}
           getRowId={r => r.rowId}
           rowTint={r => LEVEL_VIEW[r.level.toLowerCase()]?.tint}
           empty={
             failed.length > 0
-              ? <EmptyState kind={filtered ? "empty" : "error"} title="Записей нет" text={filtered ? "Часть сервисов не ответила (см. плашку выше), их записей здесь нет — дело может быть не в фильтрах." : "Часть сервисов не ответила (см. плашку выше), в полученных логах записей нет."}
+              ? <EmptyState kind={filtered ? "empty" : "error"} title="Записей нет" text={serviceId
+                    ? (filtered ? "Сервис не ответил (см. плашку выше), его записей здесь нет — дело может быть не в фильтрах." : "Сервис не ответил (см. плашку выше), записей нет.")
+                    : (filtered ? "Часть сервисов не ответила (см. плашку выше), их записей здесь нет — дело может быть не в фильтрах." : "Часть сервисов не ответила (см. плашку выше), в полученных логах записей нет.")}
                   action={filtered ? { label: "Сбросить фильтры", onClick: filters.reset } : undefined} />
               : <EmptyState kind="empty" title="Записей нет" text={filtered ? "Под эти фильтры ничего не попало. Записи могли выйти за окно в 1000 последних у сервиса." : "Логи пусты."}
                   action={filtered ? { label: "Сбросить фильтры", onClick: filters.reset } : undefined} />
@@ -206,10 +219,10 @@ function LogsLive({ onForbidden }: { onForbidden: () => void }) {
   }
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-3">
+    <div className={cn("flex flex-col gap-3", !serviceId && "mx-auto max-w-6xl")}>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h1 className="m-0 text-2xl font-semibold text-accent-text">Логи</h1>
-        <span className="text-xs text-ink-dim">все сервисы и Админка в одном списке, новые сверху</span>
+        {!serviceId && <h1 className="m-0 text-2xl font-semibold text-accent-text">Логи</h1>}
+        {!serviceId && <span className="text-xs text-ink-dim">все сервисы и Админка в одном списке, новые сверху</span>}
         {data && <span className="ml-auto text-xs text-ink-dim" title="Когда список получен в последний раз">Обновлено: {formatDateTime(data.at)}</span>}
       </div>
 
@@ -232,7 +245,7 @@ function LogsLive({ onForbidden }: { onForbidden: () => void }) {
       )}
 
       <div className="overflow-hidden rounded-2xl border border-card-border bg-card">
-        <LogFilters filters={filters} services={services} refreshing={refreshing} onRefresh={() => void onRefresh()}>
+        <LogFilters filters={filters} services={services} scoped={!!serviceId} refreshing={refreshing} onRefresh={() => void onRefresh()}>
           <p className="m-0 text-[11.5px] text-ink-dim">
             {data && data.key === key ? `${n} ${plural(n, "запись", "записи", "записей")}${n >= LIMIT ? ` (достигнут предел показа — ${LIMIT} последних)` : ""}. ` : ""}
             Это не полная история: каждый сервис хранит только последние 1000 записей и не отбирает их по уровню, поэтому за долгий период и при фильтре по уровню старые записи могли уже выпасть.

@@ -40,7 +40,12 @@ const EMPTY: LogQuery = { level: "all", period: "all", picked: [] };
 
 /** Одинаковый ключ — одинаковый запрос: по нему экран узнаёт, что фильтры сменились. */
 export const queryKey = (q: LogQuery) => `${q.level}|${[...q.picked].sort().join(",")}|${q.period}`;
-export const isFiltered = (q: LogQuery) => q.level !== "all" || q.period !== "all" || q.picked.length > 0;
+/**
+ * Сужен ли список. only — сервис, на котором экран сидит по умолчанию (лог страницы сервиса): выбор
+ * ровно этого сервиса — не фильтр, а само место, и «Сбросить» к нему не относится.
+ */
+export const isFiltered = (q: LogQuery, only?: string) =>
+  q.level !== "all" || q.period !== "all" || (only ? q.picked.length !== 1 || q.picked[0] !== only : q.picked.length > 0);
 
 /** Параметры /api/logs. since считается от «сейчас» на каждом запросе. */
 export function logParams(q: LogQuery, limit: number): URLSearchParams {
@@ -67,9 +72,15 @@ function saveAuto(auto: boolean, ms: number) {
   try { sessionStorage.setItem(AUTO_KEY, auto ? "1" : "0"); sessionStorage.setItem(INTERVAL_KEY, String(ms)); } catch { /* хранилище закрыто — не страшно */ }
 }
 
-/** Состояние панели: фильтры и автообновление. Данные не грузит — это дело экрана. */
-export function useLogFilters() {
-  const [query, setQuery] = useState<LogQuery>(EMPTY);
+/**
+ * Состояние панели: фильтры и автообновление. Данные не грузит — это дело экрана.
+ * only — лог одного сервиса (страница сервиса): запрос с самого начала несёт его id, и reset() возвращает
+ * к нему же, а не к «всем сервисам». Значение читается один раз, при монтировании: экран на другой
+ * сервис пересоздают целиком (key).
+ */
+export function useLogFilters(only?: string) {
+  const [base] = useState<LogQuery>(() => (only ? { ...EMPTY, picked: [only] } : EMPTY));
+  const [query, setQuery] = useState<LogQuery>(base);
   const [{ auto, ms: intervalMs }, setAutoState] = useState(readAuto);
   // Запись в хранилище — следствие состояния, а не часть обновления: пара всегда свежая.
   useEffect(() => saveAuto(auto, intervalMs), [auto, intervalMs]);
@@ -86,7 +97,7 @@ export function useLogFilters() {
     setPeriod: (period: string) => setQuery(q => ({ ...q, period })),
     setPicked: (picked: string[]) => setQuery(q => ({ ...q, picked })),
     toggleService: (id: string) => setQuery(q => ({ ...q, picked: q.picked.includes(id) ? q.picked.filter(x => x !== id) : [...q.picked, id] })),
-    reset: () => setQuery(EMPTY),
+    reset: () => setQuery(base),
     setAuto: (a: boolean) => setAutoState(s => ({ ...s, auto: a })),
     setIntervalMs: (ms: number) => setAutoState(s => ({ ...s, ms })),
     keepServices,
@@ -100,6 +111,8 @@ interface Props {
   filters: ReturnType<typeof useLogFilters>;
   /** Какие сервисы предложить (последним — «Админка»). */
   services: { id: string; name: string }[];
+  /** Лог одного сервиса: ряда выбора сервисов нет вовсе (выбирать не из чего). */
+  scoped?: boolean;
   refreshing: boolean;
   onRefresh: () => void;
   /** Строка под фильтрами: счётчик и оговорка о неполноте списка. */
@@ -107,7 +120,7 @@ interface Props {
 }
 
 /** Панель над таблицей: уровень, период, сервисы, автообновление, «Обновить». */
-export function LogFilters({ filters: f, services, refreshing, onRefresh, children }: Props) {
+export function LogFilters({ filters: f, services, scoped = false, refreshing, onRefresh, children }: Props) {
   const { level, period, picked } = f.query;
   return (
     <div className="flex flex-col gap-2 border-b border-[color-mix(in_srgb,var(--flame-tip)_14%,transparent)] px-4 py-2.5">
@@ -123,7 +136,7 @@ export function LogFilters({ filters: f, services, refreshing, onRefresh, childr
             {PERIODS.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
         </label>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-1.5 text-xs text-ink-dim">
             <input type="checkbox" className="accent-[var(--flame-tip)]" checked={f.auto} onChange={e => f.setAuto(e.target.checked)} />
             Автообновление
@@ -134,14 +147,14 @@ export function LogFilters({ filters: f, services, refreshing, onRefresh, childr
           <Button size="sm" variant="ghost" onClick={onRefresh} disabled={refreshing}>{refreshing ? "Обновляю…" : "Обновить"}</Button>
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Сервисы">
+      {!scoped && <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Сервисы">
         <button type="button" aria-pressed={picked.length === 0} onClick={() => f.setPicked([])} className={pill(picked.length === 0)}>Все сервисы</button>
         {services.map(s => (
           <button key={s.id} type="button" aria-pressed={picked.includes(s.id)} onClick={() => f.toggleService(s.id)} className={cn(pill(picked.includes(s.id)), "inline-flex items-center gap-1.5")}>
             <span className="text-[13px]"><ServiceMarkSlot id={s.id} /></span>{s.name}
           </button>
         ))}
-      </div>
+      </div>}
       {children}
     </div>
   );

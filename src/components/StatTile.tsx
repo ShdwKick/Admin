@@ -40,7 +40,7 @@ export function StatTile({ label, value, hint, tone = "neutral", to }: StatTileP
   );
   const body = (
     <>
-      <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-dim">{label}</span>
+      <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-dim [overflow-wrap:anywhere]">{label}</span>
       <span className={cn("text-[28px] font-semibold leading-none tabular-nums", VALUE_TONE[tone])}>{value}</span>
       {hint && <span className="text-xs text-ink-dim">{hint}</span>}
     </>

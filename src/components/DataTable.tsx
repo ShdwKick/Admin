@@ -89,6 +89,12 @@ interface DataTableProps<T extends RowData> {
    * console.error на таблицу.
    */
   rowTint?: (row: T) => string | undefined;
+  /**
+   * Клик по строке (открыть подробности) — путь для мыши. Путь для клавиатуры экран даёт сам: кнопкой
+   * внутри строки БЕЗ своего обработчика — Enter на кнопке даёт click, он всплывает сюда один раз.
+   * Строки нельзя сделать кликабельными выборочно: если открывать надо не всякую, решайте в обработчике.
+   */
+  onRowClick?: (row: T) => void;
 }
 
 /**
@@ -96,7 +102,7 @@ interface DataTableProps<T extends RowData> {
  * Поле поиска и фильтры в таблицу НЕ входят — это дело экрана. Колонка без
  * value (меню «⋯») не сортируется.
  */
-export function DataTable<T extends RowData>({ columns, rows, getRowId, label, initialSort, empty, rowTint }: DataTableProps<T>) {
+export function DataTable<T extends RowData>({ columns, rows, getRowId, label, initialSort, empty, rowTint, onRowClick }: DataTableProps<T>) {
   // Перевод наших колонок в колонки библиотеки — единственное место, знающее её имена.
   const tableColumns = useMemo(() => {
     const helper = createColumnHelper<typeof features, T>();
@@ -186,7 +192,12 @@ export function DataTable<T extends RowData>({ columns, rows, getRowId, label, i
         </TableHeader>
         <TableBody>
           {bodyRows.map(row => (
-            <TableRow key={row.id} style={rowTintStyle(rowTint?.(row.original))}>
+            <TableRow
+              key={row.id}
+              style={rowTintStyle(rowTint?.(row.original))}
+              className={onRowClick ? "cursor-pointer" : undefined}
+              onClick={onRowClick ? () => onRowClick(row.original) : undefined}
+            >
               {row.getAllCells().map(cell => (
                 <TableCell key={cell.id} className={byId.get(cell.column.id)?.stickyRight ? STICKY_CELL : undefined}>
                   <table.FlexRender cell={cell} />
