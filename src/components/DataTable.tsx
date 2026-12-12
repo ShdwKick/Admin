@@ -75,9 +75,9 @@ interface DataTableProps<T extends RowData> {
    * Подсветка строки (например «это вы»): возвращает ЦВЕТ CSS, не класс. Пример:
    * `color-mix(in srgb, var(--flame-tip) 5%, transparent)`; undefined — без подсветки. Это значение стиля,
    * не имя класса: пробелы обычные, а не `_` (подчёркивание-вместо-пробела понимает только Tailwind
-   * в именах классов; в инлайновом стиле такой цвет невалиден). Цвет кладётся в
+   * в именах классов; в инлайновом стиле такой цвет не сработает). Цвет кладётся в
    * переменную --row-tint строки и рисуется слоем поверх фона, поэтому доходит и до липкой ячейки
-   * (stickyRight); bg-* там был бы потерян молча. В dev значение, похожее на класс, даёт console.error.
+   * (stickyRight); bg-* там был бы потерян молча. В dev значение, не прошедшее CSS.supports("color", …), даёт console.error.
    */
   rowTint?: (row: T) => string | undefined;
 }
@@ -112,17 +112,18 @@ export function DataTable<T extends RowData>({ columns, rows, getRowId, label, i
 
   const bodyRows = table.getRowModel().rows;
 
-  // Исполнение контракта rowTint, которого не даёт тип (класс и цвет — оба string): жалоба один раз
-  // за жизнь таблицы, не на строку и не на каждый рендер. Строки могут приехать позже монтирования,
-  // поэтому смотрим, пока не пожаловались. Пробел без скобки — список классов («bg-x text-y»);
-  // пробел в скобках — нормальный цвет («rgb(0 0 0 / 8%)»); «_» — след Tailwind-записи («in_srgb»), в стиле она невалидна. В продакшен-сборке блок вырезается.
+  // Исполнение контракта rowTint, которого не даёт тип (класс и цвет — оба string). Проверка одна:
+  // CSS.supports("color", t) верно для любого цвета (#fff, rgb(0 0 0 / 8%), var(--x), color-mix(…))
+  // и неверно для имени класса и для записи с «_» вместо пробелов. Жалоба один раз за жизнь таблицы,
+  // не на строку и не на каждый рендер; строки могут приехать позже монтирования, поэтому смотрим,
+  // пока не пожаловались. В продакшен-сборке блок вырезается.
   const warned = useRef(false);
   useEffect(() => {
     if (!import.meta.env.DEV || !rowTint || warned.current) return;
-    const bad = rows.map(rowTint).find(t => t !== undefined && (/^(bg-|hover:|\[)/.test(t) || /_/.test(t) || (/\s/.test(t) && !t.includes("("))));
+    const bad = rows.map(r => rowTint(r)).find(t => t !== undefined && !CSS.supports("color", t));
     if (bad === undefined) return;
     warned.current = true;
-    console.error(`DataTable: rowTint вернул «${bad}» — это похоже на класс Tailwind или на запись с «_» вместо пробелов. Нужен цвет CSS с обычными пробелами, например "color-mix(in srgb, var(--danger-solid) 8%, transparent)" (подсветка кладётся в переменную --row-tint; bg-* в липкой колонке не виден).`);
+    console.error(`DataTable: rowTint вернул «${bad}» — это не цвет CSS (похоже на класс Tailwind или на запись с «_» вместо пробелов). Нужен цвет с обычными пробелами, например "color-mix(in srgb, var(--danger-solid) 8%, transparent)". Значение кладётся в переменную --row-tint: сама переменная примет любую строку, но background-image при вычислении станет невалидным, и подсветки не будет.`);
   }, [rows, rowTint]);
 
   const byId = useMemo(() => new Map(columns.map(c => [c.id, c])), [columns]);
