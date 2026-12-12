@@ -49,3 +49,21 @@ export function formatNumber(n: number): string {
   if (n === 0) return "0";
   return Math.abs(n) < 0.01 ? tinyNf.format(n) : countNf.format(n);
 }
+
+
+/** Поле сервиса как строка: строка или число; всё остальное (в том числе null) — пусто. */
+export function str(v: unknown): string {
+  return typeof v === "string" ? v : typeof v === "number" && Number.isFinite(v) ? String(v) : "";
+}
+
+/**
+ * Момент времени в мс из поля сервиса. Число (мс от эпохи) — как есть, если оно конечное и больше нуля;
+ * строка — разбор Date.parse (ISO 8601 и то, что понимает браузер; строка без зоны читается как местное
+ * время), результат тоже должен быть конечным и больше нуля. Нуль, отрицательное, пустая строка, «не дата»,
+ * null, объект — null («не указано»). Старая панель делала везде `new Date(x)`, который съедал и число, и
+ * строку: сервис, отдающий дату строкой, не должен превращаться в молчаливый прочерк.
+ */
+export function ms(v: unknown): number | null {
+  const t = typeof v === "string" && v.trim() !== "" ? Date.parse(v) : v;
+  return typeof t === "number" && Number.isFinite(t) && t > 0 ? t : null;
+}

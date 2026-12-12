@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { DataTable, type DataColumn } from "../../components/DataTable";
 import { EmptyState } from "../../components/EmptyState";
 import { pill } from "../../components/pill";
@@ -6,11 +6,10 @@ import { usePulse } from "../../components/Shell";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { AuthRequiredError, ForbiddenError, HttpError, api, errorMessage } from "../../lib/api";
-import { formatDate, formatDateTime, formatNumber, plural } from "../../lib/format";
+import { formatDate, formatDateTime, formatNumber, ms, plural, str } from "../../lib/format";
 import { usePoll } from "../../lib/poll";
 import type { Room } from "../../lib/types";
-import { ms, str } from "../moderation/items";
-import { RoomDialog } from "./RoomDialog";
+import RoomDialog from "./RoomDialog";
 import { hasRoomDetail, type ToolProps } from "./tools";
 
 /** Слова статусов, которые знаем (Trip). Незнакомый статус показываем как пришёл. */
@@ -86,15 +85,9 @@ export default function RoomsTool({ service }: ToolProps) {
         setView({ kind: "error", text: e instanceof HttpError ? `${errorMessage(e)} (HTTP ${e.status})` : errorMessage(e) });
       }
     },
-    60_000,
-    { immediate: false, auto: false },
+    0, // таймера нет (auto: false): обновление — кнопкой, первая загрузка — immediate
+    { auto: false },
   );
-  // Первая загрузка — своим вызовом, а не immediate: у usePoll без auto «сразу» пропускается, если вкладка
-  // в этот момент скрыта (страницу открыли фоновой вкладкой), а повторного случая уже не будет — слушателя нет.
-  // Вызов по требованию (refresh) от видимости не зависит.
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -127,7 +120,7 @@ export default function RoomsTool({ service }: ToolProps) {
         cell: r =>
           clickable && r.id ? (
             // Кнопка без своего обработчика: клик по ней всплывает в onRowClick строки (DataTable) — для клавиатуры.
-            <button type="button" title="Открыть подробности комнаты" className="min-w-[8rem] rounded text-left text-accent-text [overflow-wrap:anywhere] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-flame-tip">
+            <button type="button" className="min-w-[8rem] rounded text-left text-accent-text [overflow-wrap:anywhere] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-flame-tip">
               {r.title || "—"}
             </button>
           ) : (
@@ -189,7 +182,9 @@ export default function RoomsTool({ service }: ToolProps) {
         columns={columns}
         rows={shown}
         getRowId={r => r.rowId}
-        onRowClick={clickable ? r => { if (r.id) setOpen(r); } : undefined}
+        onRowClick={r => setOpen(r)}
+        rowClickable={r => clickable && r.id !== ""}
+        rowClickTitle="Открыть подробности комнаты"
         empty={
           rows.length === 0
             ? <EmptyState kind="empty" title="Комнат пока нет" text="Сервис отвечает, но ни одной комнаты не завёл." />

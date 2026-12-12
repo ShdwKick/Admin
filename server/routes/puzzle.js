@@ -9,6 +9,9 @@ const { UpstreamError } = require("../services");
  * 500) — прежним 502. Экран различает их по СТАТУСУ, а не по тексту сообщения: первое — «у этого
  * сервиса такого нет» (спокойно), второе — ошибка с «Повторить». Статус берётся из
  * UpstreamError.status; сетевая ошибка и таймаут — обычный Error без статуса, это всегда 502.
+ * У роута два РАЗНЫХ 404: unknown_service (Admin не знает такого сервиса — отдают сами обработчики) и
+ * unsupported (сервис не умеет ручку — отсюда). Экран по статусу их не различает; практически первый
+ * недостижим: ServiceScreen раньше скажет «Такого сервиса нет» по пульсу.
  */
 function roomsFailure(res, e) {
   if (e instanceof UpstreamError && e.status === 404) return json(res, 404, { error: "unsupported" });
@@ -193,8 +196,8 @@ async function handle(req, res, ctx) {
   }
 
   // Обратная связь с футера (см. Puzzle server.js /internal/feedback,
-  // правка «Форма обратной связи») — только на чтение, тот же
-  // callService-проброс, что у /internal/rooms.
+  // правка «Форма обратной связи») — только на чтение, через callService;
+  // любой сбой (в том числе 404 сервиса) уходит голым 502 — roomsFailure тут НЕ применяется.
   const feedbackMatch = p.match(/^\/api\/services\/([\w-]+)\/feedback$/);
   if (feedbackMatch && method === "GET") {
     const service = services.find(s => s.id === feedbackMatch[1]);

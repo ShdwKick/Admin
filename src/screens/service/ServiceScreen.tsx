@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { EmptyState } from "../../components/EmptyState";
 import { ServiceMarkSlot } from "../../components/ServiceMark";
@@ -66,15 +66,9 @@ function ServicePage({ id, tool }: { id: string; tool: string | undefined }) {
         setStats({ kind: "error", text: e instanceof HttpError ? `${errorMessage(e)} (HTTP ${e.status})` : errorMessage(e) });
       }
     },
-    60_000,
-    { immediate: false, auto: false },
+    0, // таймера нет (auto: false): обновление — кнопкой, первая загрузка — immediate
+    { auto: false },
   );
-  // Первая загрузка — своим вызовом, а не immediate: у usePoll без auto «сразу» пропускается, если вкладка
-  // в этот момент скрыта (страницу открыли фоновой вкладкой), а повторного случая уже не будет — слушателя нет.
-  // Вызов по требованию (refresh) от видимости не зависит.
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -102,9 +96,7 @@ function ServicePage({ id, tool }: { id: string; tool: string | undefined }) {
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-4">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <Link to="/pulse" className="text-xs text-ink-dim hover:text-ink">← Пульс</Link>
-      </div>
+      <Link to="/pulse" className="self-start text-xs text-ink-dim hover:text-ink">← Пульс</Link>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h1 className="m-0 flex min-w-0 items-center gap-2.5 text-2xl font-semibold text-accent-text [overflow-wrap:anywhere]">
           <span className="text-[26px]"><ServiceMarkSlot id={id} /></span>
@@ -165,7 +157,7 @@ function ServicePage({ id, tool }: { id: string; tool: string | undefined }) {
       </nav>
 
       {View && active ? (
-        <View key={active} service={{ id, name: service.name, baseUrl: service.baseUrl, ok: up }} />
+        <View key={active} service={{ id, name: service.name, baseUrl: service.baseUrl, ok: up }} onStatsChanged={() => void refresh()} />
       ) : (
         <EmptyState kind="unsupported" text={`Инструмента «${tool}» у сервиса «${service.name}» нет.`} />
       )}

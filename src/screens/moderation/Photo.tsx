@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Badge } from "../../components/ui/badge";
 import { cn } from "../../lib/utils";
-import { str } from "./items";
+import { str } from "../../lib/format";
 
 /** Статус заявки на публикацию: слово и точка (цвет — не единственный признак). */
 export function StatusBadge({ status }: { status: unknown }) {

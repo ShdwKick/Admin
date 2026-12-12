@@ -2,11 +2,11 @@ import { useRef, type ReactNode, type RefObject } from "react";
 import { ServiceMarkSlot } from "../../components/ServiceMark";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../components/ui/dialog";
-import { formatDateTime } from "../../lib/format";
+import { formatDateTime, ms, str } from "../../lib/format";
 import type { UserRecord } from "../../lib/types";
 import type { Act } from "./actions";
 import { ProposedCategory, ServiceImage, StatusBadge } from "./Photo";
-import { TYPE_INFO, imageSrc, loginOf, ms, rowTitle, str, type Row } from "./items";
+import { TYPE_INFO, imageSrc, loginOf, rowTitle, type Row } from "./items";
 
 /** Строка «подпись — значение». Пустое значение — «—». */
 function Field({ label, children }: { label: string; children: ReactNode }) {

@@ -3,7 +3,8 @@ import { confirm } from "../../components/ConfirmDialog";
 import { AuthRequiredError, ForbiddenError, HttpError, api, errorMessage } from "../../lib/api";
 import { login } from "../../lib/auth";
 import { toast } from "../../lib/toast";
-import { rowTitle, str, type Row } from "./items";
+import { str } from "../../lib/format";
+import { rowTitle, type Row } from "./items";
 import type { Ask } from "./AskDialog";
 
 export type Act = "approve" | "reject" | "delete" | "notForKids" | "ban";

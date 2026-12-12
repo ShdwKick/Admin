@@ -4,11 +4,11 @@ import { EmptyState } from "../../components/EmptyState";
 import { ServiceMarkSlot } from "../../components/ServiceMark";
 import { Button } from "../../components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../../components/ui/dropdown-menu";
-import { formatDate, formatDateTime, plural } from "../../lib/format";
+import { formatDate, formatDateTime, ms, plural, str } from "../../lib/format";
 import type { ModerationFailure, QueueType, UserRecord } from "../../lib/types";
 import type { Act } from "./actions";
 import { ProposedCategory, ServiceImage, StatusBadge } from "./Photo";
-import { TYPE_INFO, imageSrc, loginOf, ms, rowTitle, str, type Row } from "./items";
+import { TYPE_INFO, imageSrc, loginOf, rowTitle, type Row } from "./items";
 
 /** Что известно про очередь этого типа у сервисов в текущем выборе (все или один). */
 export interface Scope {

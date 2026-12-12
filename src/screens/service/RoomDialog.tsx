@@ -7,11 +7,11 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../components/ui/dialog";
 import { AuthRequiredError, ForbiddenError, HttpError, api, errorMessage } from "../../lib/api";
 import { login } from "../../lib/auth";
-import { formatDateTime, formatNumber } from "../../lib/format";
+import { formatDateTime, formatNumber, ms, str } from "../../lib/format";
 import { toast } from "../../lib/toast";
 import type { RoomDetail } from "../../lib/types";
 import { ServiceImage } from "../moderation/Photo";
-import { imageSrc, ms, str } from "../moderation/items";
+import { imageSrc } from "../moderation/items";
 
 interface Props {
   serviceId: string;
@@ -42,7 +42,7 @@ const THUMB = "h-9 w-12 rounded object-cover";
  * Гость без входа — «anon:<uuid>» из куки: два разных id — минимум два разных браузера (это не доказывает «два
  * человека», но «одна и та же сессия» исключена), поэтому userId показываем как есть.
  */
-export function RoomDialog({ serviceId, baseUrl, room, onClose }: Props) {
+export default function RoomDialog({ serviceId, baseUrl, room, onClose }: Props) {
   const { onForbidden } = usePulse();
   const [state, setState] = useState<State>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);

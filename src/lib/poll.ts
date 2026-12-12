@@ -8,7 +8,8 @@ interface PollOptions {
    *  (когда данные для первого кадра экран уже получил сам). */
   immediate?: boolean;
   /** false — таймера и слежения за видимостью вкладки нет, живёт только refresh()
-   *  (экран с переключателем «Автообновление»). По умолчанию true. */
+   *  (экран с переключателем «Автообновление»). По умолчанию true. При false `immediate` от видимости
+   *  вкладки НЕ зависит: первый вызов идёт и на скрытой вкладке — слушателя нет, второго шанса не будет. */
   auto?: boolean;
 }
 
@@ -123,10 +124,11 @@ export function usePoll(
     };
 
     if (auto) document.addEventListener("visibilitychange", onVisibility);
-    if (!document.hidden) {
-      if (immediate) void tick(false);
-      if (auto) start();
-    }
+    // Видимость решает только для автообновления. Без него (auto: false) слушателя visibilitychange нет, и
+    // если бы «сразу» ждало видимой вкладки, на скрытой оно не случилось бы НИКОГДА (страницу открыли
+    // фоновой вкладкой): разовый запрос по требованию от видимости не зависит.
+    if (immediate && (!document.hidden || !auto)) void tick(false);
+    if (auto && !document.hidden) start();
     return () => {
       stopped = true;
       stop();

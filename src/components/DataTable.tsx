@@ -92,9 +92,16 @@ interface DataTableProps<T extends RowData> {
   /**
    * Клик по строке (открыть подробности) — путь для мыши. Путь для клавиатуры экран даёт сам: кнопкой
    * внутри строки БЕЗ своего обработчика — Enter на кнопке даёт click, он всплывает сюда один раз.
-   * Строки нельзя сделать кликабельными выборочно: если открывать надо не всякую, решайте в обработчике.
+   * ЛОВУШКА: кнопка или ссылка внутри строки СО своим обработчиком («Одобрить», «⋯») тоже всплывает
+   * в onRowClick — обязана звать e.stopPropagation(), иначе действие откроет заодно и подробности.
+   * Курсор-палец и подсказка rowClickTitle ставятся только на строки, для которых rowClickable вернул
+   * true (по умолчанию — на все); строка с false не кликабельна совсем (onRowClick на неё не зовётся).
    */
   onRowClick?: (row: T) => void;
+  /** Какие строки кликабельны; без него — все. */
+  rowClickable?: (row: T) => boolean;
+  /** Подсказка (title) на кликабельной строке, например «Открыть подробности комнаты». */
+  rowClickTitle?: string;
 }
 
 /**
@@ -102,7 +109,7 @@ interface DataTableProps<T extends RowData> {
  * Поле поиска и фильтры в таблицу НЕ входят — это дело экрана. Колонка без
  * value (меню «⋯») не сортируется.
  */
-export function DataTable<T extends RowData>({ columns, rows, getRowId, label, initialSort, empty, rowTint, onRowClick }: DataTableProps<T>) {
+export function DataTable<T extends RowData>({ columns, rows, getRowId, label, initialSort, empty, rowTint, onRowClick, rowClickable, rowClickTitle }: DataTableProps<T>) {
   // Перевод наших колонок в колонки библиотеки — единственное место, знающее её имена.
   const tableColumns = useMemo(() => {
     const helper = createColumnHelper<typeof features, T>();
@@ -195,8 +202,9 @@ export function DataTable<T extends RowData>({ columns, rows, getRowId, label, i
             <TableRow
               key={row.id}
               style={rowTintStyle(rowTint?.(row.original))}
-              className={onRowClick ? "cursor-pointer" : undefined}
-              onClick={onRowClick ? () => onRowClick(row.original) : undefined}
+              {...(onRowClick && (rowClickable?.(row.original) ?? true)
+                ? { className: "cursor-pointer", title: rowClickTitle, onClick: () => onRowClick(row.original) }
+                : {})}
             >
               {row.getAllCells().map(cell => (
                 <TableCell key={cell.id} className={byId.get(cell.column.id)?.stickyRight ? STICKY_CELL : undefined}>

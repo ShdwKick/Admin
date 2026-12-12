@@ -1,3 +1,4 @@
+import { str } from "../../lib/format";
 import type { ModerationQueue, QueueItem, QueueType, UserRecord } from "../../lib/types";
 
 /** Подписи разделов и счёт по типам очередей. Порядок разделов на экране — порядок QUEUE_TYPES. */
@@ -31,16 +32,6 @@ export interface Row {
   /** Пустой, если сервис не прислал id: такой элемент показываем, но действия над ним невозможны. */
   id: string;
   item: QueueItem;
-}
-
-/** Поле сервиса как строка: строка или число; всё остальное (в том числе null) — пусто. */
-export function str(v: unknown): string {
-  return typeof v === "string" ? v : typeof v === "number" && Number.isFinite(v) ? String(v) : "";
-}
-
-/** Момент времени в мс; 0, пусто и мусор — null («не указано»). */
-export function ms(v: unknown): number | null {
-  return typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null;
 }
 
 export function toRows(queues: ModerationQueue[]): Row[] {
