@@ -81,6 +81,10 @@ async function handle(req, res, ctx) {
       logSelf("info", "Admin-действие: удалена картинка из библиотеки", { service: service.id, by: admin.username, puzzleId: puzzleDeleteMatch[2] });
       return json(res, 200, data);
     } catch (e) {
+      // 409 сервиса — «этим пазлом уже играли в комнате»: штатный отказ, а не сбой. Идёт наружу как 409
+      // (экран решает по статусу), всё остальное — прежним 502. Сообщение сервиса — одна постоянная фраза,
+      // смысл целиком в статусе, поэтому тело без message.
+      if (e instanceof UpstreamError && e.status === 409) return json(res, 409, { error: "in_use" });
       return json(res, 502, { error: "upstream", message: e.message });
     }
   }

@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { useEffect, useMemo, useRef } from "react";
+import { Fragment, useEffect, useMemo, useRef } from "react";
 import {
   createColumnHelper,
   createSortedRowModel,
@@ -102,6 +102,13 @@ interface DataTableProps<T extends RowData> {
   rowClickable?: (row: T) => boolean;
   /** Подсказка (title) на кликабельной строке, например «Открыть подробности комнаты». */
   rowClickTitle?: string;
+  /**
+   * Строка-врезка сразу под строкой (превью предложения, подробности на месте): вернуть содержимое — под
+   * строкой появится ещё одна, на всю ширину таблицы; null или undefined — без неё. Врезка не участвует в
+   * сортировке и не кликабельна (onRowClick её не касается); содержимое, которое должно оставаться видимым
+   * при горизонтальной прокрутке, экран сам делает `sticky left-0`.
+   */
+  rowDetail?: (row: T) => ReactNode;
 }
 
 /**
@@ -109,7 +116,7 @@ interface DataTableProps<T extends RowData> {
  * Поле поиска и фильтры в таблицу НЕ входят — это дело экрана. Колонка без
  * value (меню «⋯») не сортируется.
  */
-export function DataTable<T extends RowData>({ columns, rows, getRowId, label, initialSort, empty, rowTint, onRowClick, rowClickable, rowClickTitle }: DataTableProps<T>) {
+export function DataTable<T extends RowData>({ columns, rows, getRowId, label, initialSort, empty, rowTint, onRowClick, rowClickable, rowClickTitle, rowDetail }: DataTableProps<T>) {
   // Перевод наших колонок в колонки библиотеки — единственное место, знающее её имена.
   const tableColumns = useMemo(() => {
     const helper = createColumnHelper<typeof features, T>();
@@ -198,21 +205,30 @@ export function DataTable<T extends RowData>({ columns, rows, getRowId, label, i
           ))}
         </TableHeader>
         <TableBody>
-          {bodyRows.map(row => (
-            <TableRow
-              key={row.id}
-              style={rowTintStyle(rowTint?.(row.original))}
-              {...(onRowClick && (rowClickable?.(row.original) ?? true)
-                ? { className: "cursor-pointer", title: rowClickTitle, onClick: () => onRowClick(row.original) }
-                : {})}
-            >
-              {row.getAllCells().map(cell => (
-                <TableCell key={cell.id} className={byId.get(cell.column.id)?.stickyRight ? STICKY_CELL : undefined}>
-                  <table.FlexRender cell={cell} />
-                </TableCell>
-              ))}
-            </TableRow>
-          ))}
+          {bodyRows.map(row => {
+            const detail = rowDetail?.(row.original);
+            return (
+              <Fragment key={row.id}>
+                <TableRow
+                  style={rowTintStyle(rowTint?.(row.original))}
+                  {...(onRowClick && (rowClickable?.(row.original) ?? true)
+                    ? { className: "cursor-pointer", title: rowClickTitle, onClick: () => onRowClick(row.original) }
+                    : {})}
+                >
+                  {row.getAllCells().map(cell => (
+                    <TableCell key={cell.id} className={byId.get(cell.column.id)?.stickyRight ? STICKY_CELL : undefined}>
+                      <table.FlexRender cell={cell} />
+                    </TableCell>
+                  ))}
+                </TableRow>
+                {detail != null && detail !== false && (
+                  <TableRow>
+                    <TableCell colSpan={columns.length} className="py-2">{detail}</TableCell>
+                  </TableRow>
+                )}
+              </Fragment>
+            );
+          })}
         </TableBody>
       </Table>
       {bodyRows.length === 0 && empty ? <div className="px-4 py-8">{empty}</div> : null}
