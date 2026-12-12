@@ -2,18 +2,24 @@ import * as React from "react";
 import { cn } from "../../lib/utils";
 
 /**
- * Подсветка строки — не bg-*, а переменная --row-tint (hover, окраска по уровню, «это вы»): так её же
- * можно положить поверх непрозрачного фона липкой ячейки (DataTable, stickyRight). Класс bg-* на строке
- * в липкой ячейке был бы молча потерян. Строка с rowClassName обязана задавать цвет переменной --row-tint.
+ * Подсветка строки рисуется не bg-*, а слоем-градиентом из переменных: так её же можно положить поверх
+ * непрозрачного фона липкой ячейки (DataTable, stickyRight) — bg-* на строке в такой ячейке был бы
+ * молча потерян. Цвет строки приходит из DataTable (rowTint) инлайновой переменной --row-tint (окраска
+ * по уровню, «это вы»). Hover ставит ДРУГУЮ переменную --row-hover (класс на <tr>), а слой берёт её
+ * первой: порядок задан цепочкой подстановок, а не специфичностью (инлайн-стиль сильнее любого класса,
+ * поэтому hover на --row-tint проиграл бы). Обе переменные наследуются от <tr> к <td>.
+ * Класс записан одним литералом: Tailwind не генерирует утилиты из собранных строк.
  */
-export const ROW_TINT = "[background-image:linear-gradient(var(--row-tint,transparent),var(--row-tint,transparent))]";
+export const ROW_TINT =
+  "[background-image:linear-gradient(var(--row-hover,var(--row-tint,transparent)),var(--row-hover,var(--row-tint,transparent)))]";
 
 const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
   ({ className, ...props }, ref) => {
     // data-overflow — справа есть то, что не видно: тень липкой колонки рисуется только тогда (иначе это шов,
     // обещающий скрытое содержимое там, где его нет). Без таймеров: ResizeObserver и scroll.
     const wrap = React.useRef<HTMLDivElement>(null);
-    React.useEffect(() => {
+    // useLayoutEffect: первый замер до первой отрисовки, иначе тень переполненной с начала таблицы «вспыхивает».
+    React.useLayoutEffect(() => {
       const el = wrap.current;
       if (!el) return;
       const update = () => el.setAttribute("data-overflow", String(el.scrollWidth - el.clientWidth - el.scrollLeft > 1));
@@ -50,7 +56,7 @@ const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTML
     <tr
       ref={ref}
       className={cn(
-        "border-b border-[color-mix(in_srgb,var(--flame-tip)_14%,transparent)] last:border-b-0 hover:[--row-tint:color-mix(in_srgb,var(--flame-tip)_6%,transparent)]",
+        "border-b border-[color-mix(in_srgb,var(--flame-tip)_14%,transparent)] last:border-b-0 hover:[--row-hover:color-mix(in_srgb,var(--flame-tip)_6%,transparent)]",
         ROW_TINT,
         className,
       )}

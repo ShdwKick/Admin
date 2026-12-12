@@ -13,9 +13,9 @@ import type { LogEntry, LogsResponse } from "../../lib/types";
 
 const LIMIT = 200;
 
-const LEVEL_VIEW: Record<string, { word: string; cls: string; row?: string }> = {
-  error: { word: "ошибка", cls: "border-danger-solid text-danger-text", row: "[--row-tint:color-mix(in_srgb,var(--danger-solid)_8%,transparent)]" },
-  warn: { word: "предупреждение", cls: "border-warn-solid text-warn-text", row: "[--row-tint:color-mix(in_srgb,var(--warn-solid)_7%,transparent)]" },
+const LEVEL_VIEW: Record<string, { word: string; cls: string; tint?: string }> = {
+  error: { word: "ошибка", cls: "border-danger-solid text-danger-text", tint: "color-mix(in srgb, var(--danger-solid) 8%, transparent)" },
+  warn: { word: "предупреждение", cls: "border-warn-solid text-warn-text", tint: "color-mix(in srgb, var(--warn-solid) 7%, transparent)" },
   info: { word: "инфо", cls: "border-card-border text-ink-dim" },
 };
 
@@ -192,7 +192,7 @@ function LogsLive({ onForbidden }: { onForbidden: () => void }) {
           columns={columns}
           rows={rows}
           getRowId={r => r.rowId}
-          rowClassName={r => LEVEL_VIEW[r.level.toLowerCase()]?.row}
+          rowTint={r => LEVEL_VIEW[r.level.toLowerCase()]?.tint}
           empty={
             failed.length > 0
               ? <EmptyState kind={filtered ? "empty" : "error"} title="Записей нет" text={filtered ? "Часть сервисов не ответила (см. плашку выше), их записей здесь нет — дело может быть не в фильтрах." : "Часть сервисов не ответила (см. плашку выше), в полученных логах записей нет."}

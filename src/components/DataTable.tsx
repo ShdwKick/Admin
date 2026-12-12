@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { useMemo } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import {
   createColumnHelper,
   createSortedRowModel,
@@ -40,8 +40,7 @@ export interface DataColumn<T> {
   /**
    * Прижать колонку к правому краю карточки при горизонтальной прокрутке: действия не должны
    * уезжать из виду на узком окне. Колонка получает непрозрачный фон, подсветку строки поверх него
-   * (--row-tint, см. ROW_TINT: rowClassName должен задавать цвет строки переменной --row-tint, а не bg-*)
-   * и тень слева — только пока справа есть скрытое содержимое.
+   * (цвет из rowTint, см. ROW_TINT) и тень слева — только пока справа есть скрытое содержимое.
    */
   stickyRight?: boolean;
   /** Значение для сортировки. Без него колонка не сортируется. */
@@ -52,6 +51,11 @@ export interface DataColumn<T> {
 
 const STICKY = "sticky right-0 z-[1] bg-card group-data-[overflow=true]/tbl:shadow-[-10px_0_8px_-8px_rgba(0,0,0,0.3)]";
 const STICKY_CELL = `${STICKY} ${ROW_TINT}`;
+
+/** Цвет подсветки → инлайновая переменная строки; без цвета стиль не ставим. */
+function rowTintStyle(tint: string | undefined): CSSProperties | undefined {
+  return tint ? ({ "--row-tint": tint } as CSSProperties) : undefined;
+}
 
 const SORT_FN = { text: "text", number: "basic" } as const;
 
@@ -67,8 +71,15 @@ interface DataTableProps<T extends RowData> {
   initialSort?: { id: string; desc?: boolean };
   /** Что показать, когда строк нет (обычно <EmptyState />). */
   empty?: ReactNode;
-  /** Доп. класс строки, например подсветка «это вы». Цвет — переменной --row-tint, не bg-* (иначе липкая колонка его не покажет). */
-  rowClassName?: (row: T) => string | undefined;
+  /**
+   * Подсветка строки (например «это вы»): возвращает ЦВЕТ CSS, не класс. Пример:
+   * `color-mix(in srgb, var(--flame-tip) 5%, transparent)`; undefined — без подсветки. Это значение стиля,
+   * не имя класса: пробелы обычные, а не `_` (подчёркивание-вместо-пробела понимает только Tailwind
+   * в именах классов; в инлайновом стиле такой цвет невалиден). Цвет кладётся в
+   * переменную --row-tint строки и рисуется слоем поверх фона, поэтому доходит и до липкой ячейки
+   * (stickyRight); bg-* там был бы потерян молча. В dev значение, похожее на класс, даёт console.error.
+   */
+  rowTint?: (row: T) => string | undefined;
 }
 
 /**
@@ -76,7 +87,7 @@ interface DataTableProps<T extends RowData> {
  * Поле поиска и фильтры в таблицу НЕ входят — это дело экрана. Колонка без
  * value (меню «⋯») не сортируется.
  */
-export function DataTable<T extends RowData>({ columns, rows, getRowId, label, initialSort, empty, rowClassName }: DataTableProps<T>) {
+export function DataTable<T extends RowData>({ columns, rows, getRowId, label, initialSort, empty, rowTint }: DataTableProps<T>) {
   // Перевод наших колонок в колонки библиотеки — единственное место, знающее её имена.
   const tableColumns = useMemo(() => {
     const helper = createColumnHelper<typeof features, T>();
@@ -100,6 +111,20 @@ export function DataTable<T extends RowData>({ columns, rows, getRowId, label, i
   });
 
   const bodyRows = table.getRowModel().rows;
+
+  // Исполнение контракта rowTint, которого не даёт тип (класс и цвет — оба string): жалоба один раз
+  // за жизнь таблицы, не на строку и не на каждый рендер. Строки могут приехать позже монтирования,
+  // поэтому смотрим, пока не пожаловались. Пробел без скобки — список классов («bg-x text-y»);
+  // пробел в скобках — нормальный цвет («rgb(0 0 0 / 8%)»); «_» — след Tailwind-записи («in_srgb»), в стиле она невалидна. В продакшен-сборке блок вырезается.
+  const warned = useRef(false);
+  useEffect(() => {
+    if (!import.meta.env.DEV || !rowTint || warned.current) return;
+    const bad = rows.map(rowTint).find(t => t !== undefined && (/^(bg-|hover:|\[)/.test(t) || /_/.test(t) || (/\s/.test(t) && !t.includes("("))));
+    if (bad === undefined) return;
+    warned.current = true;
+    console.error(`DataTable: rowTint вернул «${bad}» — это похоже на класс Tailwind или на запись с «_» вместо пробелов. Нужен цвет CSS с обычными пробелами, например "color-mix(in srgb, var(--danger-solid) 8%, transparent)" (подсветка кладётся в переменную --row-tint; bg-* в липкой колонке не виден).`);
+  }, [rows, rowTint]);
+
   const byId = useMemo(() => new Map(columns.map(c => [c.id, c])), [columns]);
 
   return (
@@ -143,7 +168,7 @@ export function DataTable<T extends RowData>({ columns, rows, getRowId, label, i
         </TableHeader>
         <TableBody>
           {bodyRows.map(row => (
-            <TableRow key={row.id} className={rowClassName?.(row.original)}>
+            <TableRow key={row.id} style={rowTintStyle(rowTint?.(row.original))}>
               {row.getAllCells().map(cell => (
                 <TableCell key={cell.id} className={byId.get(cell.column.id)?.stickyRight ? STICKY_CELL : undefined}>
                   <table.FlexRender cell={cell} />

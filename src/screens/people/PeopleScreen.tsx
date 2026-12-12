@@ -313,7 +313,7 @@ function PeopleLive({ onForbidden }: { onForbidden: () => void }) {
           columns={columns}
           rows={rows}
           getRowId={u => u.id}
-          rowClassName={u => (u.id === selfId ? "[--row-tint:color-mix(in_srgb,var(--flame-tip)_5%,transparent)]" : undefined)}
+          rowTint={u => (u.id === selfId ? "color-mix(in srgb, var(--flame-tip) 5%, transparent)" : undefined)}
           empty={
             counts.total === 0
               ? <EmptyState kind="empty" title="Аккаунтов нет" />
