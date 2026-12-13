@@ -4,6 +4,7 @@ import { usePulse } from "../../../components/Shell";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import { AuthRequiredError, ForbiddenError, HttpError, api, errorMessage } from "../../../lib/api";
+import type { LoadState } from "../../../lib/types";
 import { formatDateTime, ms, num, obj } from "../../../lib/format";
 import { usePoll } from "../../../lib/poll";
 import type { ToolProps } from "../tools";
@@ -46,7 +47,7 @@ function toKey(raw: unknown, i: number): KeyRow {
   return { index: num(k.index) ?? i, calls, cap, exhausted, live, liveError: typeof k.liveError === "string" ? k.liveError : "" };
 }
 
-type View = { kind: "loading" } | { kind: "error"; text: string } | { kind: "ok"; enabled: boolean; keys: KeyRow[]; at: number };
+type View = LoadState<{ enabled: boolean; keys: KeyRow[]; at: number }>;
 
 /** Расход квоты по каждому ключу poiskkino.dev. Один запрос при заходе и кнопка «Обновить», таймера нет. */
 export default function PoiskkinoKeys({ service }: ToolProps) {

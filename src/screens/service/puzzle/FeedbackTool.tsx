@@ -5,6 +5,7 @@ import { usePulse } from "../../../components/Shell";
 import { ToolHead } from "../../../components/ToolHead";
 import { Button } from "../../../components/ui/button";
 import { AuthRequiredError, ForbiddenError, HttpError, api, errorMessage } from "../../../lib/api";
+import type { LoadState, Unsupported } from "../../../lib/types";
 import { formatDateTime, ms, num, obj, plural, str } from "../../../lib/format";
 import { usePoll } from "../../../lib/poll";
 import { svcPath } from "../shared";
@@ -78,7 +79,7 @@ function toRows(items: unknown[]): FeedbackRow[] {
   });
 }
 
-type View = { kind: "loading" } | { kind: "unsupported" } | { kind: "error"; text: string } | { kind: "ok"; rows: FeedbackRow[]; at: number };
+type View = LoadState<{ rows: FeedbackRow[]; at: number }, Unsupported>;
 
 // Сортировка есть у оценки, источника, автора и даты: у них значение сравнимо. У сообщения, контакта и адреса
 // страницы — свободный текст, порядок по нему ничего не говорит, поэтому там её нет намеренно.

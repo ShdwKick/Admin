@@ -1,4 +1,4 @@
-import { HttpError, api } from "../../../lib/api";
+import { HttpError, api, post } from "../../../lib/api";
 import { ms, num, obj, str } from "../../../lib/format";
 import { svcPath } from "../shared";
 import type { Category } from "./puzzleApi";
@@ -83,18 +83,14 @@ export type ImportOutcome = "ok" | "not_configured" | "too_large";
  */
 export async function importPhoto(sid: string, photo: PexelsPhoto, title: string, categoryId: string): Promise<ImportOutcome> {
   try {
-    await api<unknown>(svcPath(sid, "pexels/import"), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        importUrl: photo.importUrl,
-        width: photo.width,
-        height: photo.height,
-        title: title.slice(0, 80),
-        categoryId,
-        pexelsAlt: photo.alt.trim(),
-      }),
-    });
+    await api<unknown>(svcPath(sid, "pexels/import"), post({
+      importUrl: photo.importUrl,
+      width: photo.width,
+      height: photo.height,
+      title: title.slice(0, 80),
+      categoryId,
+      pexelsAlt: photo.alt.trim(),
+    }));
     return "ok";
   } catch (e) {
     if (e instanceof HttpError && e.status === 503) return "not_configured";

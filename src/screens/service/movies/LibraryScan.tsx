@@ -3,7 +3,8 @@ import { EmptyState } from "../../../components/EmptyState";
 import { confirm } from "../../../components/ConfirmDialog";
 import { usePulse } from "../../../components/Shell";
 import { Button } from "../../../components/ui/button";
-import { AuthRequiredError, ForbiddenError, HttpError, api, errorMessage } from "../../../lib/api";
+import { AuthRequiredError, ForbiddenError, HttpError, api, errorMessage, post } from "../../../lib/api";
+import type { LoadState } from "../../../lib/types";
 import { usePoll } from "../../../lib/poll";
 import { toast } from "../../../lib/toast";
 import type { ToolProps } from "../tools";
@@ -54,7 +55,7 @@ function toScan(raw: unknown): Scan {
   };
 }
 
-type View = { kind: "loading" } | { kind: "error"; text: string } | { kind: "ok"; scan: Scan };
+type View = LoadState<{ scan: Scan }>;
 
 /** Целое ≥ 1 из поля; пусто, дробь, мусор — NaN. Строгое: parseInt("12abc") дал бы 12. */
 const intOf = (s: string): number => (/^\s*\d+\s*$/.test(s) ? parseInt(s, 10) : NaN);
@@ -128,11 +129,7 @@ export default function LibraryScan({ service, onStatsChanged, active = true }: 
     }
     setBusy(true);
     try {
-      apply(await api<unknown>(svcPath(service.id, "library/scan"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ from: f, to: t }),
-      }));
+      apply(await api<unknown>(svcPath(service.id, "library/scan"), post({ from: f, to: t })));
     } catch (e) {
       const text = fail(e);
       if (text !== null) toast("error", `Не получилось: ${text}`);

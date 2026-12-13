@@ -1,9 +1,10 @@
 import { useCallback, useRef, type ReactNode } from "react";
 import { confirm } from "../../components/ConfirmDialog";
-import { AuthRequiredError, ForbiddenError, HttpError, api, errorMessage } from "../../lib/api";
+import { AuthRequiredError, ForbiddenError, HttpError, api, errorMessage, post } from "../../lib/api";
 import { login } from "../../lib/auth";
 import { toast } from "../../lib/toast";
 import { str } from "../../lib/format";
+import { svcPath } from "../service/shared";
 import { rowTitle, type Row } from "./items";
 import type { Ask } from "./AskDialog";
 
@@ -25,15 +26,13 @@ export interface ActionHost {
   settle: () => Promise<unknown>;
 }
 
-const post = (body: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-
 /** Запрос и слова тоста по действию. null вместо запроса — человек передумал в диалоге. */
 async function plan(act: Act, row: Row, host: ActionHost): Promise<{ request: () => Promise<unknown>; apply?: (res: unknown) => void; done: (res: unknown) => string; leavesQueue: boolean } | null> {
   const title = rowTitle(row);
   const name = `«${title}»`;
-  const svc = encodeURIComponent(row.serviceId);
+  // svcPath кодирует только serviceId: id (и тип) — часть rest, их кодируем сами, ровно один раз.
   const id = encodeURIComponent(row.id);
-  const base = `/api/services/${svc}/moderation/${row.type}/${id}`;
+  const base = svcPath(row.serviceId, `moderation/${row.type}/${id}`);
 
   switch (act) {
     case "approve": {
@@ -93,7 +92,7 @@ async function plan(act: Act, row: Row, host: ActionHost): Promise<{ request: ()
       const next = row.item.notForKids !== true;
       const confirmed = (res: unknown) => (typeof (res as { notForKids?: unknown } | null)?.notForKids === "boolean" ? (res as { notForKids: boolean }).notForKids : next);
       return {
-        request: () => api<{ notForKids?: unknown }>(`/api/services/${svc}/puzzles/${id}/not-for-kids`, post({ notForKids: next })),
+        request: () => api<{ notForKids?: unknown }>(svcPath(row.serviceId, `puzzles/${id}/not-for-kids`), post({ notForKids: next })),
         // Подтверждённое сервисом значение (иначе то, что просили).
         apply: res => host.setNotForKids(row, confirmed(res)),
         done: res => (confirmed(res) ? `${name}: пометка «не для детей» поставлена` : `${name}: пометка «не для детей» снята`),

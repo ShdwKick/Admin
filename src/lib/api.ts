@@ -77,6 +77,10 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return (res.status === 204 ? null : await res.json()) as T;
 }
 
+/** Запрос с JSON-телом: метод, Content-Type и сериализация собираются здесь и больше нигде. Запрос без тела этой обвязки не получает — его пишут `{ method }` напрямую. */
+export const jsonInit = (method: string, body: unknown): RequestInit => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+export const post = (body: unknown): RequestInit => jsonInit("POST", body);
+
 /**
  * Человеческий текст ошибки для тоста или строки состояния. fetch при обрыве
  * связи бросает TypeError с английским «Failed to fetch» — пользователю он

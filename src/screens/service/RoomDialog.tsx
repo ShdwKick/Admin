@@ -9,9 +9,10 @@ import { AuthRequiredError, ForbiddenError, HttpError, api, errorMessage } from 
 import { login } from "../../lib/auth";
 import { formatDateTime, formatNumber, ms, str } from "../../lib/format";
 import { toast } from "../../lib/toast";
-import type { RoomDetail } from "../../lib/types";
+import type { LoadState, RoomDetail, Unsupported } from "../../lib/types";
 import { ServiceImage } from "../moderation/Photo";
 import { imageSrc } from "../moderation/items";
+import { svcPath } from "./shared";
 
 interface Props {
   serviceId: string;
@@ -21,7 +22,7 @@ interface Props {
   onClose: () => void;
 }
 
-type State = { kind: "loading" } | { kind: "unsupported" } | { kind: "error"; text: string } | { kind: "ok"; detail: RoomDetail };
+type State = LoadState<{ detail: RoomDetail }, Unsupported>;
 
 type Member = NonNullable<RoomDetail["members"]>[number];
 type Session = NonNullable<RoomDetail["sessions"]>[number];
@@ -49,7 +50,7 @@ export default function RoomDialog({ serviceId, baseUrl, room, onClose }: Props)
 
   const load = useCallback(async (isCurrent: () => boolean) => {
     try {
-      const detail = await api<RoomDetail>(`/api/services/${encodeURIComponent(serviceId)}/rooms/${encodeURIComponent(room.id)}`);
+      const detail = await api<RoomDetail>(svcPath(serviceId, `rooms/${encodeURIComponent(room.id)}`));
       if (isCurrent()) setState({ kind: "ok", detail: detail !== null && typeof detail === "object" ? detail : {} });
     } catch (e) {
       if (!isCurrent()) return;

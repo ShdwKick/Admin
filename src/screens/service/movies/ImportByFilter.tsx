@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button } from "../../../components/ui/button";
-import { api } from "../../../lib/api";
+import { api, post } from "../../../lib/api";
 import type { ToolProps } from "../tools";
 import { obj } from "../../../lib/format";
 import { Field } from "../../../components/Field";
@@ -42,11 +42,7 @@ export default function ImportByFilter({ service, onStatsChanged }: ToolProps) {
     setResult({ kind: "busy" });
     try {
       // Сервис собирает список синхронно: у этой ручки таймаут 20 с, ответ может идти долго.
-      const data = await api<unknown>(svcPath(service.id, "movies/import-by-filter"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
+      const data = await api<unknown>(svcPath(service.id, "movies/import-by-filter"), post(body));
       setResult({ kind: "ok", data: obj(data) });
       onStatsChanged?.();
     } catch (e) {

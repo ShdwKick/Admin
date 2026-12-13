@@ -5,7 +5,7 @@ import { InlineError } from "../../../components/InlineError";
 import { ToolHead } from "../../../components/ToolHead";
 import { Button } from "../../../components/ui/button";
 import { useActionFail } from "../../../components/useActionFail";
-import { HttpError, api } from "../../../lib/api";
+import { HttpError, api, post } from "../../../lib/api";
 import { formatNumber, num, obj, plural, str } from "../../../lib/format";
 import { WRAP, svcPath } from "../shared";
 import { CategorySelect } from "./CategorySelect";
@@ -97,7 +97,8 @@ export default function PuzzleUpload({ serviceId, categories, onUploaded }: Prop
     setBusy(true);
     try {
       const { base64, width, height } = await readImageAsBase64(file);
-      const body = JSON.stringify({ title: t, imageBase64: base64, width, height, categoryId });
+      const init = post({ title: t, imageBase64: base64, width, height, categoryId });
+      const body = init.body as string; // уже строка: меряем ровно то, что уйдёт
       // Вторая проверка — по настоящему телу, до отправки: иначе человек ждал бы до 20 секунд ради отказа сервера.
       if (file.size > maxFileBytes(t, categoryId) || bodyBytes(body) > MAX_BODY_BYTES) {
         const limit = maxFileBytes(t, categoryId);
@@ -105,7 +106,7 @@ export default function PuzzleUpload({ serviceId, categories, onUploaded }: Prop
         setBusy(false);
         return;
       }
-      const d = obj(await api<unknown>(svcPath(serviceId, "puzzles"), { method: "POST", headers: { "Content-Type": "application/json" }, body }));
+      const d = obj(await api<unknown>(svcPath(serviceId, "puzzles"), init));
       const variants = Array.isArray(d.variants) ? d.variants.length : num(d.variants) ?? 0;
       setResult({ kind: "ok", title: str(d.title) || t, variants });
       setTitle("");

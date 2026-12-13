@@ -6,7 +6,7 @@ import { pill } from "../../components/pill";
 import { Button } from "../../components/ui/button";
 import { ForbiddenGate } from "../Gate";
 import { AuthRequiredError, ForbiddenError, HttpError, api, errorMessage } from "../../lib/api";
-import { formatDateTime, formatNumber, plural } from "../../lib/format";
+import { formatDateTime, formatNumber, isObj, plural } from "../../lib/format";
 import { usePoll } from "../../lib/poll";
 import { cn } from "../../lib/utils";
 
@@ -67,7 +67,6 @@ const DEFAULT_DAYS = 30;
 /** Шаг больше стольких «обычных» (медиана в окне вокруг него, см. Sparkline) — сервис молчал, это дыра. */
 const GAP_FACTOR = 2.5;
 
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
 const fmt = formatNumber;

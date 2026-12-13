@@ -8,8 +8,9 @@ import { Input } from "../../components/ui/input";
 import { AuthRequiredError, ForbiddenError, HttpError, api, errorMessage } from "../../lib/api";
 import { formatDate, formatDateTime, formatNumber, ms, num, plural, str } from "../../lib/format";
 import { usePoll } from "../../lib/poll";
-import type { Room } from "../../lib/types";
+import type { LoadState, Room, Unsupported } from "../../lib/types";
 import RoomDialog from "./RoomDialog";
+import { svcPath } from "./shared";
 import { hasRoomDetail, type ToolProps } from "./tools";
 
 /** Слова статусов, которые знаем (Trip). Незнакомый статус показываем как пришёл. */
@@ -55,7 +56,7 @@ function toRows(rooms: unknown[]): RoomRow[] {
  * Вид экрана. unsupported — сервис ответил 404 (у него нет /internal/rooms): это «так задумано», а не сбой,
  * и различаем мы это ТОЛЬКО по статусу ответа (сервер отдаёт 404 лишь на 404 сервиса, остальное — 502).
  */
-type View = { kind: "loading" } | { kind: "unsupported" } | { kind: "error"; text: string } | { kind: "ok"; rows: RoomRow[]; at: number };
+type View = LoadState<{ rows: RoomRow[]; at: number }, Unsupported>;
 
 export default function RoomsTool({ service }: ToolProps) {
   const { onForbidden } = usePulse();
@@ -71,7 +72,7 @@ export default function RoomsTool({ service }: ToolProps) {
   const refresh = usePoll(
     async () => {
       try {
-        const res = await api<{ rooms?: unknown }>(`/api/services/${encodeURIComponent(service.id)}/rooms`);
+        const res = await api<{ rooms?: unknown }>(svcPath(service.id, "rooms"));
         if (res?.rooms != null && !Array.isArray(res.rooms)) throw new Error("неожиданный ответ сервиса: rooms не список");
         setView({ kind: "ok", rows: toRows(res?.rooms ?? []), at: Date.now() });
         loaded.current = true;

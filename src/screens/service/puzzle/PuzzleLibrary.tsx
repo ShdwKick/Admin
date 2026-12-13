@@ -35,8 +35,9 @@ import {
   type SuggestMode,
   type Suggestion,
 } from "./puzzleApi";
+import type { LoadState } from "../../../lib/types";
 
-type ListView = { kind: "loading" } | { kind: "error"; text: string } | { kind: "ok"; puzzles: Puzzle[] };
+type ListView = LoadState<{ puzzles: Puzzle[] }>;
 
 interface Failure {
   title: string;

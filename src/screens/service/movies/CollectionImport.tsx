@@ -4,7 +4,8 @@ import { confirm } from "../../../components/ConfirmDialog";
 import { EmptyState } from "../../../components/EmptyState";
 import { usePulse } from "../../../components/Shell";
 import { Button } from "../../../components/ui/button";
-import { AuthRequiredError, ForbiddenError, HttpError, api, errorMessage } from "../../../lib/api";
+import { AuthRequiredError, ForbiddenError, HttpError, api, errorMessage, post } from "../../../lib/api";
+import type { LoadState } from "../../../lib/types";
 import { formatDate, formatNumber, ms, num, obj, str } from "../../../lib/format";
 import { usePoll } from "../../../lib/poll";
 import { toast } from "../../../lib/toast";
@@ -34,7 +35,7 @@ function toRows(raw: unknown): Collection[] {
   });
 }
 
-type List = { kind: "loading" } | { kind: "error"; text: string } | { kind: "ok"; rows: Collection[] };
+type List = LoadState<{ rows: Collection[] }>;
 type Result = { kind: "none" } | { kind: "busy" } | { kind: "error"; text: string } | { kind: "ok"; data: Record<string, unknown> };
 
 /** Импорт подборки Кинопоиска по slug и список уже заведённых подборок с удалением. */
@@ -74,11 +75,7 @@ export default function CollectionImport({ service, onStatsChanged }: ToolProps)
     setResult({ kind: "busy" });
     try {
       // Сервис собирает подборку синхронно (до 250 фильмов): у этой ручки таймаут 20 с, ответ может идти долго.
-      const data = await api<unknown>(svcPath(service.id, "collections/import"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug: s }),
-      });
+      const data = await api<unknown>(svcPath(service.id, "collections/import"), post({ slug: s }));
       setResult({ kind: "ok", data: obj(data) });
       setSlug("");
       onStatsChanged?.();

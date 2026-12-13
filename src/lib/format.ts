@@ -71,5 +71,8 @@ export function ms(v: unknown): number | null {
 /** Число из поля сервиса: конечное число или null (строка, null, мусор — «нет данных», а не 0). */
 export const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
+/** Значение — объект (не null, не массив). Type-guard: там, где «не объект» нужно отличить от «пустого объекта». */
+export const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
+
 /** Ответ сервиса как объект: не объект (null, массив, строка) — пустой. */
-export const obj = (v: unknown): Record<string, unknown> => (v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+export const obj = (v: unknown): Record<string, unknown> => (isObj(v) ? v : {});

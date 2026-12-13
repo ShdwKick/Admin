@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { usePulse } from "../../components/Shell";
 import { Button } from "../../components/ui/button";
 import { actionFailText } from "../../lib/actionFail";
-import { api } from "../../lib/api";
+import { api, post } from "../../lib/api";
 import { formatDateTime } from "../../lib/format";
 import { toast } from "../../lib/toast";
 import { cn } from "../../lib/utils";
@@ -41,9 +41,7 @@ export function HealthBanner() {
     void refresh(); // не отклоняется; о сбое скажет usePoll
   };
   const toggleAck = () =>
-    act("ack", "/api/health-check/acknowledge", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on: !h.acknowledged }),
-    });
+    act("ack", "/api/health-check/acknowledge", post({ on: !h.acknowledged }));
   const run = () => act("run", "/api/health-check/run", { method: "POST" }, "Проверка выполнена");
 
   let ackLabel: string | null = null;

@@ -7,15 +7,14 @@ import { ToolHead } from "../../../components/ToolHead";
 import { Button } from "../../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../../components/ui/dialog";
 import { useActionFail } from "../../../components/useActionFail";
-import { api } from "../../../lib/api";
+import { api, jsonInit, post } from "../../../lib/api";
+import type { LoadState } from "../../../lib/types";
 import { toast } from "../../../lib/toast";
 import { svcPath } from "../shared";
 import { STATUS_SUFFIX } from "./CategorySelect";
 import type { Category } from "./puzzleApi";
 
-const JSON_HEADERS = { "Content-Type": "application/json" };
-
-export type CategoriesView = { kind: "loading" } | { kind: "error"; text: string } | { kind: "ok"; items: Category[] };
+export type CategoriesView = LoadState<{ items: Category[] }>;
 
 interface Props {
   serviceId: string;
@@ -49,7 +48,7 @@ export default function CategoryManager({ serviceId, view, onChanged, onRetry }:
       const body: Record<string, string> = { name: n };
       if (slug.trim()) body.slug = slug.trim();
       if (nameEn.trim()) body.nameEn = nameEn.trim();
-      await api<unknown>(svcPath(serviceId, "categories"), { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(body) });
+      await api<unknown>(svcPath(serviceId, "categories"), post(body));
       setName("");
       setSlug("");
       setNameEn("");
@@ -147,7 +146,7 @@ function EditCategoryDialog({ serviceId, category, onClose, onSaved }: { service
     setError("");
     setBusy(true);
     try {
-      await api<unknown>(svcPath(serviceId, `categories/${encodeURIComponent(category.id)}`), { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify(body) });
+      await api<unknown>(svcPath(serviceId, `categories/${encodeURIComponent(category.id)}`), jsonInit("PATCH", body));
       await onSaved();
       return;
     } catch (e) {

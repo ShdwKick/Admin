@@ -1,4 +1,4 @@
-import { HttpError, api } from "../../../lib/api";
+import { HttpError, api, post } from "../../../lib/api";
 import { ms, num, obj, str } from "../../../lib/format";
 import { svcPath } from "../shared";
 
@@ -34,8 +34,6 @@ export type SuggestMode = "text" | "image";
 
 export const MODE_LABEL: Record<SuggestMode, string> = { text: "по тексту", image: "по фото" };
 
-const JSON_HEADERS = { "Content-Type": "application/json" };
-
 export function parsePuzzles(data: unknown): Puzzle[] {
   const list = obj(data).puzzles;
   if (!Array.isArray(list)) return [];
@@ -65,13 +63,13 @@ export const loadCategories = async (sid: string): Promise<Category[]> => parseC
 export async function savePuzzle(sid: string, pid: string, title: string, categoryId: string, titleEn?: string): Promise<void> {
   const titleBody = titleEn !== undefined ? { title, titleEn } : { title };
   await Promise.all([
-    api<unknown>(svcPath(sid, `puzzles/${encodeURIComponent(pid)}/title`), { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(titleBody) }),
-    api<unknown>(svcPath(sid, `puzzles/${encodeURIComponent(pid)}/category`), { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ categoryId }) }),
+    api<unknown>(svcPath(sid, `puzzles/${encodeURIComponent(pid)}/title`), post(titleBody)),
+    api<unknown>(svcPath(sid, `puzzles/${encodeURIComponent(pid)}/category`), post({ categoryId })),
   ]);
 }
 
 export async function setPuzzleCategory(sid: string, pid: string, categoryId: string): Promise<void> {
-  await api<unknown>(svcPath(sid, `puzzles/${encodeURIComponent(pid)}/category`), { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ categoryId }) });
+  await api<unknown>(svcPath(sid, `puzzles/${encodeURIComponent(pid)}/category`), post({ categoryId }));
 }
 
 /**
@@ -79,7 +77,7 @@ export async function setPuzzleCategory(sid: string, pid: string, categoryId: st
  * (пустой ответ): применять нечего, экран говорит об этом словами, а не показывает пустую строку.
  */
 export async function suggestTitle(sid: string, pid: string, mode: SuggestMode): Promise<Suggestion | null> {
-  const d = obj(await api<unknown>(svcPath(sid, `puzzles/${encodeURIComponent(pid)}/title/suggest`), { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ mode }) }));
+  const d = obj(await api<unknown>(svcPath(sid, `puzzles/${encodeURIComponent(pid)}/title/suggest`), post({ mode })));
   const title = str(d.title).trim();
   return title ? { title, titleEn: str(d.titleEn).trim() } : null;
 }

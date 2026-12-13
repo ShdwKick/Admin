@@ -13,13 +13,14 @@ import type { ToolProps } from "../tools";
 import { CategorySelect } from "./CategorySelect";
 import { importPhoto, placeholderTitle, searchPexels, type PexelsPhoto, type RateLimit } from "./pexelsApi";
 import { loadCategories, type Category } from "./puzzleApi";
+import type { LoadState } from "../../../lib/types";
 
 export const EMPTY_QUERY = "Введите запрос.";
 export const NOT_CONFIGURED_TITLE = "Ключ Pexels не настроен";
 export const NOT_CONFIGURED_TEXT = "Импорт с Pexels недоступен: у Admin не задан PEXELS_API_KEY. Это не сбой — задайте ключ в окружении Admin и перезапустите его.";
 export const TOO_LARGE_REASON = "фото слишком большое для сервиса Puzzle (предел размера)";
 
-type CatsView = { kind: "loading" } | { kind: "error"; text: string } | { kind: "ok"; items: Category[] };
+type CatsView = LoadState<{ items: Category[] }>;
 
 type Results =
   | { kind: "idle" }

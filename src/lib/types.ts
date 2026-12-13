@@ -207,3 +207,12 @@ export interface RoomDetail {
   sessions?: { imageUrl?: unknown; title?: unknown; piecesPlaced?: unknown; piecesTotal?: unknown; completedAt?: unknown; startedAt?: unknown }[];
   addedPuzzles?: { imageUrl?: unknown; title?: unknown; addedAt?: unknown }[];
 }
+
+/** Вариант «сервис этого не умеет» (404/501 на необязательный раздел): подставляют вторым параметром LoadState только экраны, у которых он есть. */
+export type Unsupported = { kind: "unsupported" };
+
+/**
+ * Состояние экрана, который грузит данные: загрузка, ошибка с текстом и «готово» с полезной нагрузкой
+ * T (поля кладутся рядом с kind: «ok»). Без второго параметра ветки unsupported нет.
+ */
+export type LoadState<T extends object, U extends Unsupported = never> = { kind: "loading" } | { kind: "error"; text: string } | ({ kind: "ok" } & T) | U;

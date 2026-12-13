@@ -11,7 +11,7 @@ import { PEOPLE_QUERY_PARAM } from "../../components/sections";
 import { GrantDialog } from "./GrantDialog";
 import { ForbiddenGate } from "../Gate";
 import { actionFailText } from "../../lib/actionFail";
-import { AuthRequiredError, ForbiddenError, HttpError, api, errorMessage } from "../../lib/api";
+import { AuthRequiredError, ForbiddenError, HttpError, api, errorMessage, jsonInit } from "../../lib/api";
 import { currentUser } from "../../lib/auth";
 import { usePoll } from "../../lib/poll";
 import { toast } from "../../lib/toast";
@@ -198,10 +198,7 @@ function PeopleLive({ onForbidden }: { onForbidden: () => void }) {
     try {
       const data = await api<{ count?: number }>(
         `/api/users/${encodeURIComponent(u.id)}${action === "delete" ? "" : `/${action}`}`,
-        {
-          method: d.request.method,
-          ...(d.request.body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(d.request.body) } : {}),
-        },
+        d.request.body ? jsonInit(d.request.method, d.request.body) : { method: d.request.method },
       );
       // Сначала обновить список, потом сказать об успехе: иначе при упавшем
       // обновлении «готово» и «не удалось обновить» придут в обратном порядке.

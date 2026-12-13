@@ -10,8 +10,9 @@ import { AuthRequiredError, ForbiddenError, HttpError, api, errorMessage } from 
 import { formatDateTime, formatNumber } from "../../lib/format";
 import { usePoll } from "../../lib/poll";
 import { cn } from "../../lib/utils";
-import type { ServiceStatsResponse } from "../../lib/types";
+import type { LoadState, ServiceStatsResponse } from "../../lib/types";
 import { TOOL_VIEW } from "./registry";
+import { svcPath } from "./shared";
 import { TOOL_LABEL, isToolId, toolsOf, type ToolId } from "./tools";
 
 /** Вкладка, которая открывается на /services/<id> без инструмента. */
@@ -39,7 +40,7 @@ export default function ServiceScreen() {
   return <ServicePage key={id} id={id} tool={tool} />;
 }
 
-type Stats = { kind: "loading" } | { kind: "error"; text: string } | { kind: "ok"; data: ServiceStatsResponse; at: number };
+type Stats = LoadState<{ data: ServiceStatsResponse; at: number }>;
 
 function ServicePage({ id, tool }: { id: string; tool: string | undefined }) {
   const { pulse, onForbidden } = usePulse();
@@ -55,7 +56,7 @@ function ServicePage({ id, tool }: { id: string; tool: string | undefined }) {
     async () => {
       if (!service) return; // сервиса нет в пульсе — спрашивать нечего
       try {
-        const data = await api<ServiceStatsResponse>(`/api/services/${encodeURIComponent(id)}/stats`);
+        const data = await api<ServiceStatsResponse>(svcPath(id, "stats"));
         if (data === null || typeof data !== "object" || typeof data.ok !== "boolean") throw new Error("неожиданный ответ /stats");
         setStats({ kind: "ok", data, at: Date.now() });
         loaded.current = true;
