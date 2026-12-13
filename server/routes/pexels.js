@@ -66,7 +66,7 @@ async function handle(req, res, ctx) {
     // перенаправить fetch на внутренний адрес; 3xx распознаётся по статусу и отдаётся читаемым текстом. Чужой хост и невалидный URL — 400, не 502: это не отказ Pexels, а неверный запрос.
     let imgUrl = null;
     try { imgUrl = new URL(importUrl); } catch { /* невалидный URL (в т.ч. не строка) — отказ ниже */ }
-    if (!imgUrl || imgUrl.protocol !== "https:" || imgUrl.hostname !== "images.pexels.com" || imgUrl.port !== "") return json(res, 400, { error: "bad_import_url", message: "Адрес фото не с images.pexels.com (или с лишним портом), поэтому загрузка не выполнялась. Если Pexels сменил хост выдачи, проверка в server/routes/pexels.js устарела." });
+    if (!imgUrl || imgUrl.protocol !== "https:" || imgUrl.hostname !== "images.pexels.com" || imgUrl.port !== "") return json(res, 400, { error: "bad_import_url", message: "Адрес фото не с images.pexels.com (или с лишним портом), поэтому загрузка не выполнялась. Если Pexels сменил хост выдачи — сообщите владельцу." });
     try {
       const imgRes = await fetch(imgUrl.href, { redirect: "manual", signal: AbortSignal.timeout(20000) });
       // Перенаправление намеренно не следуем (см. выше). Сейчас images.pexels.com отдаёт файл напрямую; если сеть доставки
