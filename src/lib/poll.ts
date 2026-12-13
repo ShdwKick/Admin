@@ -90,7 +90,11 @@ export function usePoll(
           return false;
         }
         console.error("poll:", e);
-        if (!failingRef.current || manualJoinedRef.current) toast("error", `Не удалось обновить данные: ${errorMessage(e)}`);
+        // Ручной вызов тостит всегда и с repeat: иначе дедупликация тостов съела бы второе нажатие
+        // на лежащем сервисе (текст сбоя тот же, ошибка живёт 9 с) — и кнопка молчала бы.
+        if (!failingRef.current || manualJoinedRef.current) {
+          toast("error", `Не удалось обновить данные: ${errorMessage(e)}`, { repeat: manualJoinedRef.current });
+        }
         failingRef.current = true;
         return false;
       }

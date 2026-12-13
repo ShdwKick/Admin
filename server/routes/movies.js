@@ -1,6 +1,6 @@
 "use strict";
 /** Библиотека фильмов: скан, карточка, очередь деталей, ключи poiskkino, подборки, импорт по параметрам. */
-const { json, readJsonBody } = require("../http");
+const { json, BodyTooLargeError, readJsonBody } = require("../http");
 const { UpstreamError } = require("../services");
 
 /** @returns {Promise<boolean>} true, если маршрут обработан (json() возвращает true). */
@@ -26,6 +26,7 @@ async function handle(req, res, ctx) {
       logSelf("info", "Admin-действие: запуск скана библиотеки", { service: service.id, by: admin.username, from: body.from, to: body.to });
       return json(res, 200, data);
     } catch (e) {
+      if (e instanceof BodyTooLargeError) return json(res, 413, { error: "too_large" });
       return json(res, 502, { error: "upstream", message: e.message });
     }
   }
@@ -121,6 +122,7 @@ async function handle(req, res, ctx) {
       logSelf("info", "Admin-действие: импорт подборки", { service: service.id, by: admin.username, slug: body.slug });
       return json(res, 200, data);
     } catch (e) {
+      if (e instanceof BodyTooLargeError) return json(res, 413, { error: "too_large" });
       return json(res, 502, { error: "upstream", message: e.message });
     }
   }
@@ -150,6 +152,7 @@ async function handle(req, res, ctx) {
       logSelf("info", "Admin-действие: импорт фильмов по параметрам", { service: service.id, by: admin.username, ...body });
       return json(res, 200, data);
     } catch (e) {
+      if (e instanceof BodyTooLargeError) return json(res, 413, { error: "too_large" });
       return json(res, 502, { error: "upstream", message: e.message });
     }
   }

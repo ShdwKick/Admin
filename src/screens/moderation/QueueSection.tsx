@@ -5,7 +5,7 @@ import { ServiceMarkSlot } from "../../components/ServiceMark";
 import { Button } from "../../components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../../components/ui/dropdown-menu";
 import { formatDate, formatDateTime, ms, plural, str } from "../../lib/format";
-import type { ModerationFailure, QueueType, UserRecord } from "../../lib/types";
+import type { QueueType, UserRecord } from "../../lib/types";
 import type { Act } from "./actions";
 import { ProposedCategory, ServiceImage, StatusBadge } from "./Photo";
 import { TYPE_INFO, imageSrc, loginOf, rowTitle, type Row } from "./items";
@@ -109,7 +109,10 @@ function columnsFor(type: QueueType, c: Ctx): DataColumn<Row>[] {
     id: "actions",
     header: "Действия",
     hideHeader: true,
-    // Решения — смысл экрана: на узком окне кнопки не должны уезжать за край карточки.
+    // Решения — смысл экрана: на узком окне кнопки не должны уезжать за край карточки. Закреплённая колонка
+    // закрывает то, что под ней, поэтому «Когда» (по ней таблица отсортирована по умолчанию) стоит слева,
+    // сразу за названием, а не последней перед «Действиями»; а ниже 900 px (боковое меню съедает половину
+    // окна) закрепления нет вовсе (stickyRightFrom у таблицы), как в библиотеке Puzzle.
     stickyRight: true,
     cell: r => {
       const busy = c.busy.has(r.key) || !r.id;
@@ -142,11 +145,12 @@ function columnsFor(type: QueueType, c: Ctx): DataColumn<Row>[] {
 
   switch (type) {
     case "room-uploads":
-      return [thumb, title, uploader, room, ...serviceCol, created, actions];
+      return [thumb, title, created, uploader, room, ...serviceCol, actions];
     case "photos":
       return [
         thumb,
         title,
+        created,
         { id: "category", header: "Категория", cell: r => <span className="block min-w-[4rem] max-w-[14rem] text-[12.5px] [overflow-wrap:anywhere]"><ProposedCategory name={r.item.categoryName} status={r.item.categoryStatus} /></span> },
         uploader,
         room,
@@ -161,16 +165,15 @@ function columnsFor(type: QueueType, c: Ctx): DataColumn<Row>[] {
           ),
         },
         ...serviceCol,
-        created,
         actions,
       ];
     case "categories":
       return [
         title,
+        created,
         { id: "slug", header: "Алиас", cell: r => <code className="font-mono text-[12px]">{str(r.item.slug) || "—"}</code> },
         { id: "owner", header: "Предложил", cell: r => <Who id={str(r.item.createdBy)} users={c.users} /> },
         ...serviceCol,
-        created,
         actions,
       ];
   }
@@ -227,6 +230,7 @@ export function QueueSection({ type, rows, scope, unreadable, ...ctx }: { type: 
         getRowId={r => r.key}
         initialSort={{ id: "createdAt", desc: true }}
         empty={empty}
+        stickyRightFrom={900}
       />
     </section>
   );

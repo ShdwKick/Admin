@@ -22,6 +22,8 @@ async function handle(req, res, ctx) {
       points: metricsDb.metricsSnapshotsSince(s.id, since).map(row => {
         let stats = {};
         try { stats = JSON.parse(row.stats_json); } catch { /* повреждённая строка — пропускаем как пустой снимок */ }
+        // Массив, строка, число, null — не снимок: {...[7,8]} дал бы ключи «0» и «1». Пустой снимок, как у битой строки.
+        if (stats === null || typeof stats !== "object" || Array.isArray(stats)) stats = {};
         return { ...stats, ts: row.ts };
       }),
     }));

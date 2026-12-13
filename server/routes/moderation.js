@@ -6,6 +6,7 @@
  */
 const { json, readJsonBody } = require("../http");
 const { QUEUE_TYPES, buildQueues } = require("../aggregate");
+const { UpstreamError } = require("../services");
 
 /**
  * Веер по очередям модерации: каждый сервис × каждый из трёх типов, всё
@@ -127,13 +128,17 @@ async function handle(req, res, ctx) {
 
   // Модерация пользовательских категорий (см. Puzzle server.js
   // /internal/moderation/categories/*, план «Категории many-to-many») —
-  // тот же паттерн, что у модерации фото выше.
+  // тот же паттерн, что у модерации фото выше. 404 сервиса («такой ручки не
+  // веду») — наружу 404 {error:"unsupported"}, остальное 502 (контракт ответов в README).
   const modCategoriesMatch = p.match(/^\/api\/services\/([\w-]+)\/moderation\/categories$/);
   if (modCategoriesMatch && method === "GET") {
     const service = services.find(s => s.id === modCategoriesMatch[1]);
     if (!service) return json(res, 404, { error: "unknown_service" });
     try { return json(res, 200, await callService(service, "/internal/moderation/categories")); }
-    catch (e) { return json(res, 502, { error: "upstream", message: e.message }); }
+    catch (e) {
+      if (e instanceof UpstreamError && e.status === 404) return json(res, 404, { error: "unsupported" });
+      return json(res, 502, { error: "upstream", message: e.message });
+    }
   }
   const modCategoryApproveMatch = p.match(/^\/api\/services\/([\w-]+)\/moderation\/categories\/([\w-]+)\/approve$/);
   if (modCategoryApproveMatch && method === "POST") {

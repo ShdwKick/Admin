@@ -84,7 +84,8 @@ export default function PuzzleLibrary({ service, onStatsChanged }: ToolProps) {
   const [drafts, setDrafts] = useStoreSlice(store, "drafts");
   const [selected, setSelected] = useStoreSlice(store, "selected");
   const [rowBusy, setRowBusy] = useStoreSlice(store, "busy");
-  const [suggesting, setSuggesting] = useStoreSlice(store, "suggesting");
+  // Значение не читается: подписка на него перерисовывала бы всю библиотеку на каждое mark(setSuggesting, …).
+  const [, setSuggesting] = useStoreSlice(store, "suggesting");
   const [previews, setPreviews] = useState<Record<string, Suggestion>>({});
   const [search, setSearch] = useState("");
   const [filterCat, setFilterCat] = useState("");
@@ -150,10 +151,19 @@ export default function PuzzleLibrary({ service, onStatsChanged }: ToolProps) {
   const puzzles = useMemo(() => (list.kind === "ok" ? list.puzzles : []), [list]);
 
   // Фильтр по названию и категории — на клиенте: библиотека — сотни строк, серверная фильтрация не окупается.
+  // Поиск видит и то, что человек набрал в строке (черновик), и сохранённое название: найти по набранному, но не
+  // потерять строку из списка в момент правки. Категория, наоборот, — только сохранённая: фильтр по черновику
+  // выбрасывал бы строку из видимого списка прямо при смене её категории. Черновики в зависимостях только при
+  // непустом поиске, чтобы без него список не пересчитывался на каждую набранную букву.
+  const searching = search.trim() !== "";
+  const searchDrafts = searching ? drafts : null;
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return puzzles.filter(p => (!q || p.title.toLowerCase().includes(q)) && (!filterCat || p.categoryId === filterCat));
-  }, [puzzles, search, filterCat]);
+    return puzzles.filter(p => {
+      const byTitle = !q || p.title.toLowerCase().includes(q) || (searchDrafts?.[p.id]?.title ?? "").toLowerCase().includes(q);
+      return byTitle && (!filterCat || p.categoryId === filterCat);
+    });
+  }, [puzzles, search, filterCat, searchDrafts]);
 
   // Отмеченное не должно быть невидимым: смена фильтра и перезагрузка списка убирают из отмеченных тех, кого не видно.
   useEffect(() => {

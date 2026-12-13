@@ -60,6 +60,13 @@
   --on-danger: #ffffff;
   --warn-text: #8a5a00;
   --warn-solid: #b87d00;
+  /* Знаки сервисов: на белой карточке вершина пламени (~1.4–3.5:1) не читается, по палитре на рассвете берётся
+     основание — --flame-base сервиса (Design/palette.md, ветка admin-redesign-palette). */
+  --svc-auth: #c2410c;
+  --svc-finance: #b45309;
+  --svc-movies: #7f1d1d;
+  --svc-trip: #0f766e;
+  --svc-puzzle: #3f6212;
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
@@ -74,6 +81,13 @@
     --on-danger: #ffffff;
     --warn-text: #8a5a00;
     --warn-solid: #b87d00;
+    /* Знаки сервисов: на белой карточке вершина пламени (~1.4–3.5:1) не читается, по палитре на рассвете берётся
+       основание — --flame-base сервиса (Design/palette.md, ветка admin-redesign-palette). */
+    --svc-auth: #c2410c;
+    --svc-finance: #b45309;
+    --svc-movies: #7f1d1d;
+    --svc-trip: #0f766e;
+    --svc-puzzle: #3f6212;
   }
 }
 

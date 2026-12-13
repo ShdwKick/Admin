@@ -1,6 +1,6 @@
 "use strict";
 /** Puzzle: комнаты, библиотека картинок, категории, названия, обратная связь. */
-const { json, readJsonBody } = require("../http");
+const { json, BodyTooLargeError, readJsonBody } = require("../http");
 const { UpstreamError } = require("../services");
 
 /**
@@ -69,6 +69,7 @@ async function handle(req, res, ctx) {
       logSelf("info", "Admin-действие: добавлена картинка в библиотеку", { service: service.id, by: admin.username, title: body.title });
       return json(res, 200, data);
     } catch (e) {
+      if (e instanceof BodyTooLargeError) return json(res, 413, { error: "too_large" });
       // 413 сервиса — картинка больше его MAX_PHOTO_BYTES (переменная окружения Puzzle, через /internal/* её не
       // достать): идёт наружу как 413, экран говорит про размер словами. Остальное — прежним 502.
       if (e instanceof UpstreamError && e.status === 413) return json(res, 413, { error: "too_large" });
@@ -105,6 +106,7 @@ async function handle(req, res, ctx) {
       logSelf("info", "Admin-действие: создана категория", { service: service.id, by: admin.username, name: body.name, slug: body.slug });
       return json(res, 200, data);
     } catch (e) {
+      if (e instanceof BodyTooLargeError) return json(res, 413, { error: "too_large" });
       return json(res, 502, { error: "upstream", message: e.message });
     }
   }
@@ -204,13 +206,13 @@ async function handle(req, res, ctx) {
 
   // Обратная связь с футера (см. Puzzle server.js /internal/feedback,
   // правка «Форма обратной связи») — только на чтение, через callService;
-  // любой сбой (в том числе 404 сервиса) уходит голым 502 — roomsFailure тут НЕ применяется.
+  // 404 сервиса («такой ручки не веду») — наружу 404 {error:"unsupported"}, остальное 502 (roomsFailure).
   const feedbackMatch = p.match(/^\/api\/services\/([\w-]+)\/feedback$/);
   if (feedbackMatch && method === "GET") {
     const service = services.find(s => s.id === feedbackMatch[1]);
     if (!service) return json(res, 404, { error: "unknown_service" });
     try { return json(res, 200, await callService(service, "/internal/feedback")); }
-    catch (e) { return json(res, 502, { error: "upstream", message: e.message }); }
+    catch (e) { return roomsFailure(res, e); }
   }
 
   return false;

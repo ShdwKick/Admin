@@ -80,7 +80,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 
-const { json, serveApp, serveStatic, serveBundle } = require("./server/http");
+const { json, BodyTooLargeError, serveApp, serveStatic, serveBundle } = require("./server/http");
 const auth = require("./server/auth");
 const { getServices, getAuthService, callService, fetchServiceStats, relayModerationNotification, ADMIN_INTERNAL_KEY } = require("./server/services");
 const { logSelf, recent } = require("./server/self-log");
@@ -213,6 +213,8 @@ const server = http.createServer(async (req, res) => {
     }
     res.writeHead(405); res.end();
   } catch (e) {
+    // Роут не поймал переполнение тела сам — всё равно честный 413, а не 500.
+    if (e instanceof BodyTooLargeError && !res.headersSent) return json(res, 413, { error: "too_large" });
     console.error("Необработанная ошибка:", e);
     logSelf("error", "Необработанная ошибка", { path: p, method, message: e.message });
     if (!res.headersSent) return json(res, 500, { error: "server_error" });

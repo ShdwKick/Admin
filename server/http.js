@@ -22,16 +22,31 @@ function json(res, code, obj) {
   res.end(JSON.stringify(obj));
   return true;
 }
+/** Тело больше предела. Роут отвечает 413 {error:"too_large"}; не пойманная роутом, она доходит до общего catch в server.js. */
+class BodyTooLargeError extends Error {
+  constructor(limit) {
+    super(`тело запроса больше ${limit} байт`);
+    this.name = "BodyTooLargeError";
+  }
+}
 function readBody(req, limit = 64 * 1024) {
   return new Promise((resolve, reject) => {
-    let data = "", size = 0;
-    req.on("data", c => { size += c.length; if (size > limit) { reject(new Error("too large")); req.destroy(); } else data += c; });
-    req.on("end", () => resolve(data));
+    let data = "", size = 0, over = false;
+    req.on("data", c => {
+      size += c.length;
+      if (size > limit) { over = true; data = ""; } // остаток дочитываем и выбрасываем, а не рвём соединение:
+      else if (!over) data += c;                    // иначе клиент получает ECONNRESET вместо ответа
+    });
+    req.on("end", () => (over ? reject(new BodyTooLargeError(limit)) : resolve(data)));
     req.on("error", reject);
   });
 }
+/** Тело как объект; битый JSON — {}. Больше предела — бросает BodyTooLargeError (читать дальше не нужно, остаток уже слит). */
 async function readJsonBody(req, limit) {
-  try { return JSON.parse((await readBody(req, limit)) || "{}"); } catch { return {}; }
+  try { return JSON.parse((await readBody(req, limit)) || "{}"); } catch (e) {
+    if (e instanceof BodyTooLargeError) throw e;
+    return {};
+  }
 }
 
 function serveApp(res) {
@@ -72,4 +87,4 @@ function serveBundle(res, pathname) {
   return sendFile(res, file, "public, max-age=31536000, immutable");
 }
 
-module.exports = { json, readBody, readJsonBody, serveApp, serveStatic, serveBundle };
+module.exports = { json, BodyTooLargeError, readBody, readJsonBody, serveApp, serveStatic, serveBundle };
