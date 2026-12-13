@@ -140,8 +140,8 @@ async function handle(req, res, ctx) {
     const service = services.find(s => s.id === modCategoryApproveMatch[1]);
     if (!service) return json(res, 404, { error: "unknown_service" });
     // body — необязательный {slug}: можно поправить алиас сразу при
-    // одобрении, не заходя потом отдельно редактировать (см. app.js
-    // wireCategoryModerationQueue). Без него сервис оставляет
+    // одобрении, не заходя потом отдельно редактировать (см. src/screens/moderation/actions.tsx,
+    // ветку одобрения категории). Без него сервис оставляет
     // автосгенерированный slug как есть.
     const body = await readJsonBody(req);
     try {

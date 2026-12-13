@@ -37,7 +37,7 @@ async function handle(req, res, ctx) {
   }
 
   // Подробности одной комнаты (клик по строке на вкладке «Комнаты», см.
-  // Admin/assets/app.js openRoomModal) — тот же принцип, что у /rooms
+  // Admin/src/screens/service/RoomDialog.tsx) — тот же принцип, что у /rooms
   // выше: не все сервисы это умеют (сейчас только Puzzle), тогда просто
   // 404 от сервиса уходит наверх как 404 (см. roomsFailure).
   const roomDetailMatch = p.match(/^\/api\/services\/([\w-]+)\/rooms\/([\w-]+)$/);
@@ -151,7 +151,7 @@ async function handle(req, res, ctx) {
     }
   }
   // Переименование — та же кнопка «Сохранить», что и у категорий строкой
-  // выше (см. wirePuzzleLibrary в app.js): после импорта с Pexels без
+  // выше (см. сохранение строки в src/screens/service/puzzle/PuzzleTable.tsx и PuzzleLibrary.tsx): после импорта с Pexels без
   // alt-текста название иногда уходит болванкой, тут его можно поправить.
   // Пометка «не для детей» (см. правку «Возрастное подтверждение» в
   // Puzzle): решение модератора, поэтому идёт отдельным действием и
