@@ -66,7 +66,7 @@ function createHealthCheck({ dataDir, metricsDb, intervalMs, retentionDays, publ
     }
     if (!admins.length) { logSelf("warn", "Health-check: недоступные сервисы есть, но ни одного админа с email — письмо некому слать"); return; }
 
-    const overviewLink = PUBLIC_URL ? `${PUBLIC_URL}/#overview` : null;
+    const pulseLink = PUBLIC_URL ? `${PUBLIC_URL}/pulse` : null;
     const rows = down.map(d => ({ name: d.name, reason: d.error || "недоступен" }));
     const subject = down.length === 1
       ? `BurningHouse: «${rows[0].name}» недоступен`
@@ -74,10 +74,10 @@ function createHealthCheck({ dataDir, metricsDb, intervalMs, retentionDays, publ
     const html = `
       <p>Проверка сервисов BurningHouse обнаружила проблему:</p>
       <ul>${rows.map(r => `<li><b>${escapeHtml(r.name)}</b> — ${escapeHtml(r.reason)}</li>`).join("")}</ul>
-      <p>Повторные письма приостановятся, если отметить проблему как известную в Admin${overviewLink ? ` (<a href="${escapeHtml(overviewLink)}">Обзор</a>)` : ""} — и возобновятся только когда кто-то из админов снимет эту отметку сам.</p>
+      <p>Повторные письма приостановятся, если отметить проблему как известную в Admin${pulseLink ? ` (<a href="${escapeHtml(pulseLink)}">Пульс</a>)` : ""} — и возобновятся только когда кто-то из админов снимет эту отметку сам.</p>
     `;
     const text = `Проверка сервисов BurningHouse обнаружила проблему:\n${rows.map(r => `- ${r.name} — ${r.reason}`).join("\n")}\n\n` +
-      `Повторные письма приостановятся, если отметить проблему как известную в Admin${overviewLink ? ` (${overviewLink})` : ""} — и возобновятся только когда админ снимет эту отметку сам.`;
+      `Повторные письма приостановятся, если отметить проблему как известную в Admin${pulseLink ? ` (${pulseLink})` : ""} — и возобновятся только когда админ снимет эту отметку сам.`;
 
     await Promise.all(admins.map(a => mailer.send({ to: a.email, subject, html, text })));
     healthState.lastAlertSentAt = Date.now();

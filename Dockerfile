@@ -19,7 +19,7 @@ WORKDIR /app
 # На смонтированном /app/data (см. docker-compose volumes) теперь два файла:
 # health-state.json (как раньше) и metrics.db (см. план «Метрики», server.js
 # runHealthCheck) — история /internal/stats по времени, раз в час. Текущие
-# цифры «сейчас» (Обзор/детали сервиса) по-прежнему не хранятся — дёргаются
+# цифры «сейчас» (Пульс/детали сервиса) по-прежнему не хранятся — дёргаются
 # из /internal/* остальных сервисов на лету.
 COPY server.js auth-client.js mailer.js ./
 COPY server/ ./server/

@@ -13,8 +13,7 @@ async function handle(req, res, ctx) {
   // ts + весь снимок stats_json, включая нечисловые поля (см.
   // metricsSnapshotsSince); ключ ts внутри самого снимка метку не
   // затирает: она ставится последней. Что рисовать графиком, а что просто
-  // значением, решает фронт (тот же приём, что statsAndChartHtml уже
-  // делает для "сейчас").
+  // значением, решает фронт (MetricsScreen).
   if (p === "/api/metrics" && method === "GET") {
     const days = Math.min(365, Math.max(1, parseInt(url.searchParams.get("days") || "30", 10) || 30));
     const since = Date.now() - days * 24 * 60 * 60 * 1000;

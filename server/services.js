@@ -163,7 +163,7 @@ async function fetchServiceStats(service, { cache } = {}) {
     // и так, а вкладкам «Библиотека»/«Модерация» у Puzzle нужен, чтобы
     // достроить абсолютный <img src> — свои /uploads/* сервис отдаёт по
     // относительному пути, а картинка рисуется на странице Admin, у него
-    // другой origin (см. imageSrc в src/screens/moderation/items.ts — её зовут RoomDialog, PuzzleTable и экран «Модерация»).
+    // другой origin (см. imageSrc в src/screens/moderation/items.ts — её зовут RoomDialog, PuzzleTable, PuzzleEditDialog и экран «Модерация»).
     return { id: service.id, name: service.name, ok: true, baseUrl: service.baseUrl, stats };
   } catch (e) {
     return { id: service.id, name: service.name, ok: false, error: e.message };

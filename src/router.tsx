@@ -9,8 +9,7 @@ import PulseScreen from "./screens/pulse/PulseScreen";
 import ServiceScreen from "./screens/service/ServiceScreen";
 import type { Pulse } from "./lib/types";
 
-// Экраны — в задачах 4 и 6–10. Пока везде
-// заглушка с названием, чтобы меню и маршруты уже можно было проверить.
+// Заглушка осталась только под 404 (неизвестный путь).
 function Placeholder({ title }: { title: string }) {
   return (
     <>

@@ -6,7 +6,7 @@ const { json, readJsonBody } = require("../http");
 async function handle(req, res, ctx) {
   const { path: p, method, admin, health, logSelf } = ctx;
 
-  // Состояние health-check для баннера на «Обзоре» — см. runHealthCheck.
+  // Состояние health-check для баннера на «Пульсе» — см. runHealthCheck.
   if (p === "/api/health-check" && method === "GET") {
     return json(res, 200, health.state);
   }
