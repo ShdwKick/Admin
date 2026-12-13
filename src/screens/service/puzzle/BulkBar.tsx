@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "../../../components/ui/button";
+import { WRAP } from "../shared";
 import { CategorySelect } from "./CategorySelect";
 import type { Category, SuggestMode } from "./puzzleApi";
 
@@ -16,8 +17,6 @@ const IMAGE_ICON = (
   </svg>
 );
 
-/** Подписи длинные, а рядом может быть узкая колонка (боковая панель): кнопка переносит текст, а не вылезает за карточку. */
-export const WRAP = "h-auto min-h-8 max-w-full whitespace-normal py-1 text-left";
 
 interface Props {
   count: number;

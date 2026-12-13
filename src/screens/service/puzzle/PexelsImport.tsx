@@ -8,9 +8,9 @@ import { Button } from "../../../components/ui/button";
 import { useActionFail } from "../../../components/useActionFail";
 import { formatDateTime } from "../../../lib/format";
 import { cn } from "../../../lib/utils";
+import { WRAP } from "../shared";
 import type { ToolProps } from "../tools";
 import { CategorySelect } from "./CategorySelect";
-import { WRAP } from "./BulkBar";
 import { importPhoto, placeholderTitle, searchPexels, type PexelsPhoto, type RateLimit } from "./pexelsApi";
 import { loadCategories, type Category } from "./puzzleApi";
 
@@ -163,6 +163,9 @@ export default function PexelsImport({ service, onStatsChanged }: ToolProps) {
     // Строго по одной, без Promise.all: каждая фотография качается на сервере Admin и уходит в Puzzle, параллельный залп
     // бьёт и по лимиту Pexels, и по сервису. Не прошедшая фотография остальных не останавливает.
     for (const photo of chosen) {
+      // Срез до 80 обязателен, а не косметика: alt у Pexels часто длиннее, а Puzzle длинное название не обрезает, а целиком
+      // ОТБРАСЫВАЕТ и подставляет свою «Библиотека». Он продублирован в importPhoto намеренно: тот отвечает за то, что
+      // уходит в тело, этот — за название, которое мы показываем в отчёте об ошибках (то же, что ушло). Снимать оба нельзя.
       const title = placeholderTitle(photo, categories, catId, counter).slice(0, 80);
       if (alive.current) setReport({ kind: "progress", text: `Импортирую ${done + failures.length + 1} из ${chosen.length}…` });
       try {
@@ -216,7 +219,10 @@ export default function PexelsImport({ service, onStatsChanged }: ToolProps) {
       {rateLimit && <RateLimitRow rl={rateLimit} />}
 
       <div className="flex min-w-0 flex-col gap-1">
-        <label htmlFor="pexels-category" className="text-xs text-ink-dim">Категория для импортируемых</label>
+        {/* htmlFor только когда селект на экране: иначе подпись ссылалась бы в пустоту */}
+        {cats.kind === "ok" && approved.length > 0
+          ? <label htmlFor="pexels-category" className="text-xs text-ink-dim">Категория для импортируемых</label>
+          : <span className="text-xs text-ink-dim">Категория для импортируемых</span>}
         {cats.kind === "loading" && <span className="text-[13px] text-ink-dim">Загружаю категории…</span>}
         {cats.kind === "error" && (
           <div className="flex flex-wrap items-center gap-3">

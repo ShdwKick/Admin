@@ -7,8 +7,7 @@ import { Button } from "../../../components/ui/button";
 import { useActionFail } from "../../../components/useActionFail";
 import { HttpError, api } from "../../../lib/api";
 import { formatNumber, num, obj, plural, str } from "../../../lib/format";
-import { svcPath } from "../shared";
-import { WRAP } from "./BulkBar";
+import { WRAP, svcPath } from "../shared";
 import { CategorySelect } from "./CategorySelect";
 import type { Category } from "./puzzleApi";
 
