@@ -17,7 +17,7 @@ import { selectCls } from "./CategorySelect";
 import GigaReview, { type SuggestResult } from "./GigaReview";
 import PuzzleEditDialog from "./PuzzleEditDialog";
 import PuzzleUpload from "./PuzzleUpload";
-import { PUZZLE_COLUMNS, PuzzleRowsContext, RowsState, RowsStore, SuggestionPreview, useStoreSlice, type PuzzleRowActions, type PuzzleRowsApi } from "./PuzzleTable";
+import { PUZZLE_COLUMNS, PuzzleRowsContext, RowsStore, SuggestionPreview, useStoreSlice, type PuzzleRowActions, type PuzzleRowsApi, type RowsState } from "./PuzzleTable";
 import {
   EMPTY_TITLE,
   IN_USE_TEXT,
