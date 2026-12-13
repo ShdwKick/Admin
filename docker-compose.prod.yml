@@ -31,8 +31,8 @@ services:
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       MAIL_FROM: ${MAIL_FROM:-BurningHouse <noreply@burninghouse.ru>}
       PUBLIC_URL: https://admin.burninghouse.ru
-      # Какие сервисы показывать. Один из них обязан иметь id "auth" —
-      # через него идёт управление пользователями.
+      # Какие сервисы показывать. Сервис с id "auth" ведёт «Людей»; без него
+      # Admin работает, а «Люди» отвечают 501 (auth_not_configured).
       SERVICES_JSON: >-
         [{"id":"auth","name":"Вход","baseUrl":"https://auth.burninghouse.ru"},
          {"id":"finance","name":"Мои финансы","baseUrl":"https://money.burninghouse.ru"},

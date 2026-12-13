@@ -38,6 +38,8 @@ let starting: Promise<AuthClient> | null = null;
  */
 export function initAuth(): Promise<AuthClient> {
   starting ??= (async () => {
+    // Единственный сырой fetch во фронте, и обойти его нельзя: api() зовёт getAuth(), а клиент создаётся как раз
+    // из этого конфига — курицы и яйца. Токен тут не нужен и не отправляется, адрес свой (тот же origin).
     const res = await fetch("/api/config");
     if (!res.ok) throw new Error(`/api/config: HTTP ${res.status}`);
     const cfg: AppConfig = await res.json();

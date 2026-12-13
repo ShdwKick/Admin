@@ -50,8 +50,6 @@ const BUCKETS = 200;
 const MAX_PER_SEGMENT = BUCKETS * 2;
 const GAP_WINDOW = 10;
 
-interface Pt { x: number; y: number }
-
 const finite = (v: number | null): v is number => v !== null && Number.isFinite(v);
 
 function median(xs: number[]): number {
