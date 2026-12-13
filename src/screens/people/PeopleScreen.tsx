@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigationType, useSearchParams } from "react-router-dom";
 import { DataTable, type DataColumn } from "../../components/DataTable";
 import { confirm } from "../../components/ConfirmDialog";
 import { EmptyState } from "../../components/EmptyState";
@@ -18,6 +19,9 @@ import { cn } from "../../lib/utils";
 import type { UserRecord } from "../../lib/types";
 
 const REFRESH_MS = 30_000;
+/** Параметр адреса со строкой поиска и метка записи, сделанной набором (см. PeopleLive). */
+export const QUERY_PARAM = "q";
+const TYPED = "peopleTyped";
 const INACTIVE_DAYS = 30;
 
 type Action = "admin" | "disabled" | "logout-all" | "ban-devices" | "delete";
@@ -108,8 +112,31 @@ function PeopleLive({ onForbidden }: { onForbidden: () => void }) {
   const [users, setUsers] = useState<UserRecord[] | null>(null);
   const [loadError, setLoadError] = useState<{ status?: number; message: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
+  // Строка поиска адресуема: /people?q=<логин> (так сюда ведёт командная палитра). Набор меняет своё состояние,
+  // а адрес — ЗАМЕНОЙ записи, не новой: иначе «назад» отматывало бы буквы. Запись, сделанную набором (замена, помеченная
+  // в state адреса), не перечитываем (быстрый набор не откатится к отстающему адресу); любой другой
+  // переход (палитра при уже открытом экране, «назад»/«вперёд») меняет параметр, а компонент не
+  // перемонтируется, поэтому его надо заметить явно.
+  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const navType = useNavigationType();
+  const [query, setQueryState] = useState(() => params.get(QUERY_PARAM) ?? "");
   const [filter, setFilter] = useState<Filter>("all");
+  const setQuery = (v: string) => {
+    setQueryState(v);
+    const next = new URLSearchParams(params);
+    if (v === "") next.delete(QUERY_PARAM); else next.set(QUERY_PARAM, v);
+    setParams(next, { replace: true, state: { [TYPED]: true } });
+  };
+  const externalQuery = params.get(QUERY_PARAM) ?? "";
+  // «Назад»/«вперёд» (POP) на запись, сделанную набором, — тоже внешний переход: она хранит чужую строку.
+  const typed = navType === "REPLACE" && (location.state as Record<string, unknown> | null)?.[TYPED] === true;
+  useEffect(() => {
+    if (typed) return;
+    setQueryState(externalQuery);
+    // Человек, к которому привела палитра, не должен прятаться за прежним фильтром («Админы» и т. п.).
+    if (externalQuery !== "") setFilter("all");
+  }, [location.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const [grantOpen, setGrantOpen] = useState(false);
   const loaded = useRef(false);
 

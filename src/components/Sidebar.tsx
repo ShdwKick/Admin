@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { NavLink } from "react-router-dom";
+import { paletteHint } from "./CommandPalette";
 import { Lockup } from "./Lockup";
 import { ServiceMarkSlot } from "./ServiceMark";
 import { accountUrl, currentUser, logout } from "../lib/auth";
@@ -118,7 +119,7 @@ function PendingBadge({ n, incomplete, collapsed }: { n: number; incomplete: boo
  * состояниях — меняются только классы, — поэтому фокус на кнопке сворачивания не теряется, а подписи
  * пунктов остаются в разметке (sr-only): у значка без подписи нет имени для скринридера.
  */
-export function Sidebar({ services, pending, pendingIncomplete }: { services: PulseService[]; pending: number; pendingIncomplete: boolean }) {
+export function Sidebar({ services, pending, pendingIncomplete, onOpenPalette }: { services: PulseService[]; pending: number; pendingIncomplete: boolean; onOpenPalette: () => void }) {
   const [theme, toggleTheme] = useTheme();
   const [collapsed, toggleCollapsed] = useSidebarCollapsed();
   const user = currentUser();
@@ -141,6 +142,24 @@ export function Sidebar({ services, pending, pendingIncomplete }: { services: Pu
         <div className={cn("min-w-0", collapsed && "[&_.bh-lockup-service]:hidden [&_.bh-name]:hidden [&_.bh-sep]:hidden")}>
           <Lockup />
         </div>
+      </div>
+
+      {/* Тот же вход, что и сочетание клавиш: палитра — ускоритель, мышью она доступна отсюда. */}
+      <div className="px-2 pb-2">
+        <button
+          type="button"
+          onClick={onOpenPalette}
+          title={`Быстрый переход (${paletteHint()})`}
+          aria-keyshortcuts="Control+K Meta+K"
+          className={cn(itemBase, "w-full border border-card-border", collapsed ? "justify-center px-0" : "px-3")}
+        >
+          <svg {...svgProps}>
+            <circle cx="11" cy="11" r="7" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+          <span className={labelClass}>Быстрый переход</span>
+          {!collapsed && <kbd className="ml-auto rounded border border-card-border px-1.5 font-sans text-[11px] leading-[18px] text-ink-dim" aria-hidden="true">{paletteHint()}</kbd>}
+        </button>
       </div>
 
       <nav aria-label="Разделы" className="flex flex-col gap-0.5 px-2">

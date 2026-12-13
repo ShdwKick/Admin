@@ -32,7 +32,7 @@ const coversType = (f: ModerationFailure, t: QueueType) => !Array.isArray(f.type
 export default function ModerationScreen() {
   const [forbidden, setForbidden] = useState(false);
   if (forbidden) return <ForbiddenGate />;
-  return <ModerationLive onForbidden={() => setForbidden(true)} />;
+  return <ModerationView onForbidden={() => setForbidden(true)} />;
 }
 
 const NO_QUEUES: ModerationQueue[] = [];
@@ -40,7 +40,16 @@ const NO_FAILED: ModerationFailure[] = [];
 
 interface Loaded { queues: ModerationQueue[]; failed: ModerationFailure[]; at: number }
 
-function ModerationLive({ onForbidden }: { onForbidden: () => void }) {
+/**
+ * Сами очереди: опрос, фильтр, таблицы, диалоги. Без serviceId — сводный экран «Модерация». С serviceId —
+ * очереди одного сервиса на его странице (screens/service/ModerationTool): тот же код и тот же запрос
+ * /api/moderation (он отдаёт очереди всех сервисов разом и делит кэш со сводным экраном), сужение — фильтр на
+ * клиенте; ряда выбора сервисов и заголовка нет (он у страницы сервиса), отказ чужих сервисов не показывается.
+ * Сервис на другой id пересоздают целиком (key): serviceId читается при монтировании.
+ * onForbidden — 403 заменяет не экран, а то, что решит вызывающий (оболочку или экран «Модерация»).
+ * onStatsChanged — страница сервиса перечитывает свою статистику после действия над очередью.
+ */
+export function ModerationView({ onForbidden, serviceId, onStatsChanged }: { onForbidden: () => void; serviceId?: string; onStatsChanged?: () => void }) {
   const { pulse, adjustPending, refreshAfterAction } = usePulse();
   const [data, setData] = useState<Loaded | null>(null);
   const [loadError, setLoadError] = useState<{ status?: number; message: string } | null>(null);
@@ -54,6 +63,8 @@ function ModerationLive({ onForbidden }: { onForbidden: () => void }) {
   const dataRef = useRef<Loaded | null>(null); // свежие данные для removeRow: он должен ответить сразу, а не через setState
   const usersAt = useRef(0);
   const [ask, askDialog] = useAsk();
+  const statsChangedRef = useRef(onStatsChanged);
+  statsChangedRef.current = onStatsChanged;
 
   // Сколько раз действие меняло очереди (см. useRowActions: ушёл запрос, пришёл ответ). Список,
   // начатый до этого, показывает очередь ДО действия и вернул бы разобранную строку на место
@@ -115,6 +126,7 @@ function ModerationLive({ onForbidden }: { onForbidden: () => void }) {
     const ok = await refresh();
     if (ok && listStale.current) await refresh();
     await refreshAfterAction();
+    statsChangedRef.current?.();
   }, [refresh, refreshAfterAction]);
 
   const setBusy = useCallback((key: string, on: boolean) => {
@@ -166,7 +178,8 @@ function ModerationLive({ onForbidden }: { onForbidden: () => void }) {
   const baseUrlOf = useCallback((id: string) => pulse.services.find(s => s.id === id)?.baseUrl || undefined, [pulse.services]);
 
   const queues = data?.queues ?? NO_QUEUES;
-  const failed = data?.failed ?? NO_FAILED;
+  const failedAll = data?.failed ?? NO_FAILED;
+  const failed = useMemo(() => (serviceId === undefined ? failedAll : failedAll.filter(f => f.serviceId === serviceId)), [failedAll, serviceId]);
   const allRows = useMemo(() => toRows(queues), [queues]);
 
   // Сервис попадает в фильтр, если у него есть хоть одна очередь или хоть одна не получена (тогда мы не знаем,
@@ -177,8 +190,8 @@ function ModerationLive({ onForbidden }: { onForbidden: () => void }) {
     return [...known, ...[...ids].filter(id => !known.includes(id))];
   }, [queues, failed, pulse.services]);
   // Выбранный, но пропавший сервис не должен тихо оставлять пустой экран без кнопки, которой его снять.
-  const selected = selectedId !== null && options.includes(selectedId) ? selectedId : null;
-  useEffect(() => { if (data && selectedId !== null && !options.includes(selectedId)) setSelectedId(null); }, [data, options, selectedId]);
+  const selected = serviceId ?? (selectedId !== null && options.includes(selectedId) ? selectedId : null);
+  useEffect(() => { if (serviceId === undefined && data && selectedId !== null && !options.includes(selectedId)) setSelectedId(null); }, [serviceId, data, options, selectedId]);
 
   const rowsByType = (t: QueueType) => allRows.filter(r => r.type === t && (selected === null || r.serviceId === selected));
   const scopeOf = (t: QueueType): Scope => ({
@@ -218,14 +231,14 @@ function ModerationLive({ onForbidden }: { onForbidden: () => void }) {
           </section>
         )}
 
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Сервис">
+        {serviceId === undefined && <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Сервис">
           <button type="button" aria-pressed={selected === null} onClick={() => setSelectedId(null)} className={pill(selected === null)}>Все сервисы</button>
           {options.map(id => (
             <button key={id} type="button" aria-pressed={selected === id} onClick={() => setSelectedId(id)} className={cn(pill(selected === id), "inline-flex items-center gap-1.5")}>
               <span className="text-[13px]"><ServiceMarkSlot id={id} /></span>{nameOf(id)}
             </button>
           ))}
-        </div>
+        </div>}
 
         {QUEUE_TYPES.map(t => (
           <QueueSection
@@ -247,10 +260,14 @@ function ModerationLive({ onForbidden }: { onForbidden: () => void }) {
   }
 
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-3">
+    <div className="mx-auto flex w-full min-w-0 max-w-7xl flex-col gap-3">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h1 className="m-0 text-2xl font-semibold text-accent-text">Модерация</h1>
-        <span className="text-xs text-ink-dim">очереди всех сервисов, по типам</span>
+        {serviceId === undefined && (
+          <>
+            <h1 className="m-0 text-2xl font-semibold text-accent-text">Модерация</h1>
+            <span className="text-xs text-ink-dim">очереди всех сервисов, по типам</span>
+          </>
+        )}
         {data && <span className="ml-auto text-xs text-ink-dim" title="Когда очереди получены в последний раз">Обновлено: {formatDateTime(data.at)}</span>}
         <Button size="sm" variant="ghost" className={data ? undefined : "ml-auto"} onClick={() => void onRefresh()} disabled={refreshing}>
           {refreshing ? "Обновляю…" : "Обновить"}

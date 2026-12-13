@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 import { Outlet } from "react-router-dom";
+import { CommandPalette, usePaletteHotkey } from "./CommandPalette";
 import { Sidebar } from "./Sidebar";
 import { ForbiddenGate } from "../screens/Gate";
 import { ForbiddenError, api } from "../lib/api";
@@ -59,6 +60,8 @@ export function Shell({ initial }: { initial: Pulse }) {
 
 function LiveShell({ initial, onForbidden }: { initial: Pulse; onForbidden: () => void }) {
   const [pulse, setPulse] = useState(initial);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  usePaletteHotkey(paletteOpen, setPaletteOpen);
   const [updatedAt, setUpdatedAt] = useState(() => Date.now());
   // Сколько раз health подставлялся ответом на действие (setHealth). Пульс, начатый
   // ДО такой подстановки, содержит более старый health, чем ответ POST, и не должен
@@ -125,11 +128,13 @@ function LiveShell({ initial, onForbidden }: { initial: Pulse; onForbidden: () =
           services={pulse.services}
           pending={pulse.totals.pendingModeration}
           pendingIncomplete={pulse.failed.some(f => f.part === "moderation")}
+          onOpenPalette={() => setPaletteOpen(true)}
         />
         {/* min-w-0 — обязательно: без него flex-ребёнок не сужается меньше своего содержимого (см. README, «Ширина окна»). */}
-        <main className="min-w-0 flex-1 overflow-y-auto p-5 lg:p-8">
+        <main tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto p-5 outline-none lg:p-8">
           <Outlet />
         </main>
+        <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
       </div>
     </PulseContext.Provider>
   );
