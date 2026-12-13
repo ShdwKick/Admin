@@ -60,15 +60,18 @@ async function handle(req, res, ctx) {
     // Почему проверка есть: этот fetch идёт с сервера Admin, который стоит во внутренней сети и достаёт адреса, до
     // которых браузер админа не дотягивается (/internal/* сервисов). Без проверки importUrl из тела запроса превращал
     // его в оракул: статус и текст отказа («HTTP 403») отдаются наружу, и по ним видно, кто во внутренней сети
-    // отвечает. Единственное, что сюда кладёт наш же поиск (src.large2x), — https://images.pexels.com/…, его и пускаем.
+    // отвечает. Единственное, что сюда кладёт наш же поиск (src.large2x), — https://images.pexels.com/… без порта (у new URL порт по умолчанию — пустая строка), его и пускаем.
     // Разбор через URL и точное равенство protocol/hostname, не startsWith и не регулярка: «https://images.pexels.com.evil.tld/x»
-    // проходит проверку подстрокой, но не проверку разбором. redirect:"error" — иначе разрешённый хост мог бы
-    // перенаправить fetch на внутренний адрес. Чужой хост и невалидный URL — 400, не 502: это не отказ Pexels, а неверный запрос.
+    // проходит проверку подстрокой, но не проверку разбором. redirect:"manual" — иначе разрешённый хост мог бы
+    // перенаправить fetch на внутренний адрес; 3xx распознаётся по статусу и отдаётся читаемым текстом. Чужой хост и невалидный URL — 400, не 502: это не отказ Pexels, а неверный запрос.
     let imgUrl = null;
     try { imgUrl = new URL(importUrl); } catch { /* невалидный URL (в т.ч. не строка) — отказ ниже */ }
-    if (!imgUrl || imgUrl.protocol !== "https:" || imgUrl.hostname !== "images.pexels.com") return json(res, 400, { error: "bad_import_url" });
+    if (!imgUrl || imgUrl.protocol !== "https:" || imgUrl.hostname !== "images.pexels.com" || imgUrl.port !== "") return json(res, 400, { error: "bad_import_url" });
     try {
-      const imgRes = await fetch(imgUrl.href, { redirect: "error", signal: AbortSignal.timeout(20000) });
+      const imgRes = await fetch(imgUrl.href, { redirect: "manual", signal: AbortSignal.timeout(20000) });
+      // Перенаправление намеренно не следуем (см. выше). Сейчас images.pexels.com отдаёт файл напрямую; если сеть доставки
+      // однажды начнёт редиректить, по этому тексту видно причину, а не безликий «upstream».
+      if (imgRes.status >= 300 && imgRes.status < 400) return json(res, 502, { error: "pexels_redirect", message: `Pexels ответил перенаправлением (HTTP ${imgRes.status}), а Админка его намеренно не следует: так хост загрузки не подменить. Если это постоянно — сообщите владельцу.` });
       if (!imgRes.ok) return json(res, 502, { error: "pexels", message: `Не удалось скачать фото с Pexels: HTTP ${imgRes.status}` });
       const imageBase64 = Buffer.from(await imgRes.arrayBuffer()).toString("base64");
       // pexelsAlt (пустая строка — валидное значение, значит у фото
