@@ -17,7 +17,7 @@ import { selectCls } from "./CategorySelect";
 import GigaReview, { type SuggestResult } from "./GigaReview";
 import PuzzleEditDialog from "./PuzzleEditDialog";
 import PuzzleUpload from "./PuzzleUpload";
-import { PUZZLE_COLUMNS, PuzzleRowsContext, RowsStore, SuggestionPreview, useStoreSlice, type PuzzleRowActions, type PuzzleRowsApi } from "./PuzzleTable";
+import { PUZZLE_COLUMNS, PuzzleRowsContext, RowsState, RowsStore, SuggestionPreview, useStoreSlice, type PuzzleRowActions, type PuzzleRowsApi } from "./PuzzleTable";
 import {
   EMPTY_TITLE,
   IN_USE_TEXT,
@@ -84,8 +84,11 @@ export default function PuzzleLibrary({ service, onStatsChanged }: ToolProps) {
   const [drafts, setDrafts] = useStoreSlice(store, "drafts");
   const [selected, setSelected] = useStoreSlice(store, "selected");
   const [rowBusy, setRowBusy] = useStoreSlice(store, "busy");
-  // Значение не читается: подписка на него перерисовывала бы всю библиотеку на каждое mark(setSuggesting, …).
-  const [, setSuggesting] = useStoreSlice(store, "suggesting");
+  // Значение `suggesting` экран не читает (его читают ячейки через useRowSlice), поэтому сеттер берётся прямо из
+  // store: useStoreSlice подписывает компонент на срез при любом использовании, и вся библиотека перерисовывалась бы
+  // на каждое mark(setSuggesting, …).
+  type Set_ = RowsState["suggesting"] | ((prev: RowsState["suggesting"]) => RowsState["suggesting"]);
+  const setSuggesting = useCallback((v: Set_) => store.set("suggesting", v), [store]);
   const [previews, setPreviews] = useState<Record<string, Suggestion>>({});
   const [search, setSearch] = useState("");
   const [filterCat, setFilterCat] = useState("");

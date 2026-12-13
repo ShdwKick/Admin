@@ -78,7 +78,7 @@ function toRows(items: unknown[]): FeedbackRow[] {
   });
 }
 
-type View = { kind: "loading" } | { kind: "error"; text: string } | { kind: "ok"; rows: FeedbackRow[]; at: number };
+type View = { kind: "loading" } | { kind: "unsupported" } | { kind: "error"; text: string } | { kind: "ok"; rows: FeedbackRow[]; at: number };
 
 // Сортировка есть у оценки, источника, автора и даты: у них значение сравнимо. У сообщения, контакта и адреса
 // страницы — свободный текст, порядок по нему ничего не говорит, поэтому там её нет намеренно.
@@ -128,6 +128,8 @@ export default function FeedbackTool({ service }: ToolProps) {
         if (e instanceof AuthRequiredError) throw e;
         if (e instanceof ForbiddenError) return onForbidden();
         if (loaded.current) throw e;
+        // 404/501 — «у сервиса такой ручки нет» (контракт ответов в README): решает статус, не текст.
+        if (e instanceof HttpError && (e.status === 404 || e.status === 501)) return setView({ kind: "unsupported" });
         setView({ kind: "error", text: e instanceof HttpError ? `${errorMessage(e)} (HTTP ${e.status})` : errorMessage(e) });
       }
     },
@@ -148,6 +150,7 @@ export default function FeedbackTool({ service }: ToolProps) {
   const rated = useMemo(() => rows.filter(r => r.rating !== null), [rows]);
 
   if (view.kind === "loading") return <EmptyState kind="loading" />;
+  if (view.kind === "unsupported") return <EmptyState kind="unsupported" text={`Сервис «${service.name}» обратную связь не ведёт — это не сбой.`} />;
   if (view.kind === "error") {
     return <EmptyState kind="error" title="Не получилось загрузить обратную связь" text={view.text} action={{ label: "Повторить", onClick: () => { setView({ kind: "loading" }); void refresh(); } }} />;
   }
