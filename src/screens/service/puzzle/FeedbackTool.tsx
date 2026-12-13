@@ -128,7 +128,11 @@ export default function FeedbackTool({ service }: ToolProps) {
         if (e instanceof AuthRequiredError) throw e;
         if (e instanceof ForbiddenError) return onForbidden();
         if (loaded.current) throw e;
-        // 404/501 — «у сервиса такой ручки нет» (контракт ответов в README): решает статус, не текст.
+        // «У сервиса такой ручки нет» (контракт ответов в README): решает статус, не текст. Сегодня сюда
+        // доходит только 404 — прокси-роут пропускает наружу его одного, а прочие статусы сворачивает в 502,
+        // и это правильно: настоящий 501 сервиса не должен маскироваться под «не ведёт». 501 оставлен, потому
+        // что api() трактует его так же для необязательных разделов, и роут когда-нибудь может начать его
+        // пропускать; лишняя ветка здесь ничего не стоит, а молчаливая авария стоила бы.
         if (e instanceof HttpError && (e.status === 404 || e.status === 501)) return setView({ kind: "unsupported" });
         setView({ kind: "error", text: e instanceof HttpError ? `${errorMessage(e)} (HTTP ${e.status})` : errorMessage(e) });
       }
