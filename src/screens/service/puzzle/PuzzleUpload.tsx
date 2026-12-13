@@ -98,7 +98,7 @@ export default function PuzzleUpload({ serviceId, categories, onUploaded }: Prop
     try {
       const { base64, width, height } = await readImageAsBase64(file);
       const init = post({ title: t, imageBase64: base64, width, height, categoryId });
-      const body = init.body as string; // уже строка: меряем ровно то, что уйдёт
+      const body = init.body; // уже строка: меряем ровно то, что уйдёт
       // Вторая проверка — по настоящему телу, до отправки: иначе человек ждал бы до 20 секунд ради отказа сервера.
       if (file.size > maxFileBytes(t, categoryId) || bodyBytes(body) > MAX_BODY_BYTES) {
         const limit = maxFileBytes(t, categoryId);
