@@ -57,8 +57,18 @@ async function handle(req, res, ctx) {
     const body = await readJsonBody(req);
     const { importUrl, width, height, title, categoryId, pexelsAlt } = body || {};
     if (!importUrl || !title) return json(res, 400, { error: "missing_fields" });
+    // Почему проверка есть: этот fetch идёт с сервера Admin, который стоит во внутренней сети и достаёт адреса, до
+    // которых браузер админа не дотягивается (/internal/* сервисов). Без проверки importUrl из тела запроса превращал
+    // его в оракул: статус и текст отказа («HTTP 403») отдаются наружу, и по ним видно, кто во внутренней сети
+    // отвечает. Единственное, что сюда кладёт наш же поиск (src.large2x), — https://images.pexels.com/…, его и пускаем.
+    // Разбор через URL и точное равенство protocol/hostname, не startsWith и не регулярка: «https://images.pexels.com.evil.tld/x»
+    // проходит проверку подстрокой, но не проверку разбором. redirect:"error" — иначе разрешённый хост мог бы
+    // перенаправить fetch на внутренний адрес. Чужой хост и невалидный URL — 400, не 502: это не отказ Pexels, а неверный запрос.
+    let imgUrl = null;
+    try { imgUrl = new URL(importUrl); } catch { /* невалидный URL (в т.ч. не строка) — отказ ниже */ }
+    if (!imgUrl || imgUrl.protocol !== "https:" || imgUrl.hostname !== "images.pexels.com") return json(res, 400, { error: "bad_import_url" });
     try {
-      const imgRes = await fetch(importUrl, { signal: AbortSignal.timeout(20000) });
+      const imgRes = await fetch(imgUrl.href, { redirect: "error", signal: AbortSignal.timeout(20000) });
       if (!imgRes.ok) return json(res, 502, { error: "pexels", message: `Не удалось скачать фото с Pexels: HTTP ${imgRes.status}` });
       const imageBase64 = Buffer.from(await imgRes.arrayBuffer()).toString("base64");
       // pexelsAlt (пустая строка — валидное значение, значит у фото

@@ -77,7 +77,11 @@ export default function PexelsImport({ service, onStatsChanged }: ToolProps) {
   const [cats, setCats] = useState<CatsView>({ kind: "loading" });
   const [categoryId, setCategoryId] = useState("");
   const [query, setQuery] = useState("");
-  /** Запрос, по которому получена выдача: листание идёт по нему, а не по тому, что успели дописать в поле. */
+  /**
+   * Запрос, по которому получена выдача: листание идёт по нему, а не по тому, что успели дописать в поле. Это осознанное
+   * отличие от старой панели, а не потеря паритета: та читала текст из поля при каждом клике «Вперёд» и отдавала вторую
+   * страницу ДРУГОГО запроса, если текст успели дописать после поиска.
+   */
   const [searched, setSearched] = useState("");
   const [queryError, setQueryError] = useState("");
   const [results, setResults] = useState<Results>({ kind: "idle" });
