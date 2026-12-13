@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { PEOPLE_QUERY_PARAM, SECTIONS } from "./sections";
 import { ServiceMarkSlot } from "./ServiceMark";
 import { usePulse } from "./Shell";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog";
@@ -58,13 +59,6 @@ interface Item {
   serviceId?: string;
 }
 
-const SECTIONS: { to: string; label: string }[] = [
-  { to: "/pulse", label: "Пульс" },
-  { to: "/moderation", label: "Модерация" },
-  { to: "/logs", label: "Логи" },
-  { to: "/metrics", label: "Метрики" },
-  { to: "/people", label: "Люди" },
-];
 const GROUPS = ["Разделы", "Сервисы", "Люди"] as const;
 const PEOPLE_LIMIT = 8;
 /** Люди меняются редко, а палитру открывают часто: список перечитываем при открытии не чаще раза в минуту и никогда по таймеру. */
@@ -121,19 +115,20 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
       .finally(() => { inflight.current = false; });
   }, [open, onForbidden]);
 
-  const items = useMemo<Item[]>(() => {
+  const { items, peopleHidden } = useMemo(() => {
     const q = query.trim().toLowerCase();
     const pick = <T extends { label: string }>(list: T[]) =>
       q === "" ? list : list.map(x => [x, rank(x.label, q)] as const).filter(([, r]) => r >= 0).sort((a, b) => a[1] - b[1]).map(([x]) => x);
     const sections = pick(SECTIONS.map(s => ({ ...s, id: `s:${s.to}`, group: "Разделы" as const })));
     const services = pick(pulse.services.map(s => ({ id: `v:${s.id}`, group: "Сервисы" as const, label: s.name, to: `/services/${encodeURIComponent(s.id)}`, serviceId: s.id, note: s.ok ? undefined : "не отвечает" })));
-    const people = q === "" || !users ? [] : users
+    const matched = q === "" || !users ? [] : users
       .map(u => ({ u, r: rank(u.username ?? "", q) }))
       .filter(x => x.r >= 0)
-      .sort((a, b) => a.r - b.r)
+      .sort((a, b) => a.r - b.r);
+    const people = matched
       .slice(0, PEOPLE_LIMIT)
-      .map(({ u }) => ({ id: `u:${u.id}`, group: "Люди" as const, label: u.username, note: u.email ?? undefined, to: `/people?q=${encodeURIComponent(u.username)}` }));
-    return [...sections, ...services, ...people];
+      .map(({ u }) => ({ id: `u:${u.id}`, group: "Люди" as const, label: u.username, note: u.email ?? undefined, to: `/people?${PEOPLE_QUERY_PARAM}=${encodeURIComponent(u.username)}` }));
+    return { items: [...sections, ...services, ...people] as Item[], peopleHidden: Math.max(0, matched.length - PEOPLE_LIMIT) };
   }, [query, pulse.services, users]);
 
   const cur = Math.min(active, Math.max(0, items.length - 1));
@@ -177,7 +172,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
             autoFocus
             type="text"
             role="combobox"
-            aria-expanded="true"
+            aria-expanded={items.length > 0}
             aria-controls={listId}
             aria-activedescendant={items[cur] ? optId(items[cur]) : undefined}
             aria-autocomplete="list"
@@ -223,14 +218,14 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
             );
           })}
         </ul>
-        <div role="status" className={cn("px-4 pb-1 text-[13px] text-ink-dim", items.length > 0 && !usersError && !hasPeopleHint && "sr-only")}>
+        <div role="status" className={cn("px-4 pb-1 text-[13px] text-ink-dim", items.length > 0 && !usersError && !hasPeopleHint && peopleHidden === 0 && "sr-only")}>
           {items.length === 0
             ? "Ничего не нашлось"
             : usersError
               ? `Список людей не загрузился: ${usersError}`
               : hasPeopleHint
                 ? "Начните вводить логин, чтобы найти человека."
-                : `Найдено: ${items.length}`}
+                : `Найдено: ${items.length}${peopleHidden > 0 ? `. Людей совпало больше — показаны первые ${PEOPLE_LIMIT}, уточните логин` : ""}`}
         </div>
         <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-card-border px-4 py-2 text-[11px] text-ink-dim" aria-hidden="true">
           <span>↑↓ выбрать</span>

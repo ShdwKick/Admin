@@ -7,6 +7,7 @@ import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "../../components/ui/dropdown-menu";
 import { Input } from "../../components/ui/input";
+import { PEOPLE_QUERY_PARAM } from "../../components/sections";
 import { GrantDialog } from "./GrantDialog";
 import { ForbiddenGate } from "../Gate";
 import { actionFailText } from "../../lib/actionFail";
@@ -19,9 +20,10 @@ import { cn } from "../../lib/utils";
 import type { UserRecord } from "../../lib/types";
 
 const REFRESH_MS = 30_000;
-/** Параметр адреса со строкой поиска и метка записи, сделанной набором (см. PeopleLive). */
-export const QUERY_PARAM = "q";
+/** Параметр адреса со строкой поиска (имя — в sections.ts, его ставит палитра) и метка записи, сделанной набором (см. PeopleLive). */
+const QUERY_PARAM = PEOPLE_QUERY_PARAM;
 const TYPED = "peopleTyped";
+const URL_WRITE_MS = 250;
 const INACTIVE_DAYS = 30;
 
 type Action = "admin" | "disabled" | "logout-all" | "ban-devices" | "delete";
@@ -122,17 +124,30 @@ function PeopleLive({ onForbidden }: { onForbidden: () => void }) {
   const navType = useNavigationType();
   const [query, setQueryState] = useState(() => params.get(QUERY_PARAM) ?? "");
   const [filter, setFilter] = useState<Filter>("all");
+  // Адрес пишем с задержкой: браузеры ограничивают частоту replaceState (порядка сотни вызовов за 30 с), а на
+  // каждую клавишу он не нужен. Поле при этом обновляется сразу.
+  const writeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const paramsRef = useRef(params);
+  paramsRef.current = params;
+  const setParamsRef = useRef(setParams);
+  setParamsRef.current = setParams;
   const setQuery = (v: string) => {
     setQueryState(v);
-    const next = new URLSearchParams(params);
-    if (v === "") next.delete(QUERY_PARAM); else next.set(QUERY_PARAM, v);
-    setParams(next, { replace: true, state: { [TYPED]: true } });
+    clearTimeout(writeTimer.current);
+    writeTimer.current = setTimeout(() => {
+      const next = new URLSearchParams(paramsRef.current);
+      if (v === "") next.delete(QUERY_PARAM); else next.set(QUERY_PARAM, v);
+      setParamsRef.current(next, { replace: true, state: { [TYPED]: true } });
+    }, URL_WRITE_MS);
   };
+  // Уход с экрана: отложенная запись не должна переписать чужой адрес.
+  useEffect(() => () => clearTimeout(writeTimer.current), []);
   const externalQuery = params.get(QUERY_PARAM) ?? "";
   // «Назад»/«вперёд» (POP) на запись, сделанную набором, — тоже внешний переход: она хранит чужую строку.
   const typed = navType === "REPLACE" && (location.state as Record<string, unknown> | null)?.[TYPED] === true;
   useEffect(() => {
     if (typed) return;
+    clearTimeout(writeTimer.current); // внешний переход важнее недописанного адреса
     setQueryState(externalQuery);
     // Человек, к которому привела палитра, не должен прятаться за прежним фильтром («Админы» и т. п.).
     if (externalQuery !== "") setFilter("all");

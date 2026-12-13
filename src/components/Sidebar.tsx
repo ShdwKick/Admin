@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { NavLink } from "react-router-dom";
 import { paletteHint } from "./CommandPalette";
 import { Lockup } from "./Lockup";
+import { SECTIONS } from "./sections";
 import { ServiceMarkSlot } from "./ServiceMark";
 import { accountUrl, currentUser, logout } from "../lib/auth";
 import { useSidebarCollapsed } from "../lib/sidebar";
@@ -46,14 +47,8 @@ const ICON = {
   ),
 } satisfies Record<string, ReactNode>;
 
-// Дела. Порядок — как в меню из дизайн-документа (5.3).
-const TASKS = [
-  { to: "/pulse", label: "Пульс", icon: ICON.pulse },
-  { to: "/moderation", label: "Модерация", icon: ICON.moderation },
-  { to: "/logs", label: "Логи", icon: ICON.logs },
-  { to: "/metrics", label: "Метрики", icon: ICON.metrics },
-  { to: "/people", label: "Люди", icon: ICON.people },
-] as const;
+// Дела: список разделов — в sections.ts (его же читает палитра), здесь к ним добавлены значки.
+const TASKS = SECTIONS.map(s => ({ ...s, icon: ICON[s.key] }));
 
 // Ширина меню. Развёрнутое — 17rem (названия сервисов и счётчик в одну строку). Свёрнутое — 3.5rem
 // (56 px): по 8 px полей и 40 px на пункт — значок 18 px по центру, а углу остаётся место для

@@ -27,6 +27,8 @@ interface Ctx {
   busy: Set<string>;
   onAct: (act: Act, row: Row) => void;
   onOpen: (row: Row) => void;
+  /** Очереди одного сервиса на его странице: колонка «Сервис» там — одно и то же слово в каждой строке, её нет (как у логов). */
+  serviceId?: string;
 }
 
 function Who({ id, users }: { id: string; users: Map<string, UserRecord> }) {
@@ -101,6 +103,8 @@ function columnsFor(type: QueueType, c: Ctx): DataColumn<Row>[] {
     cell: r => <span className="block min-w-[4rem] max-w-[14rem] text-[12.5px] [overflow-wrap:anywhere]">{str(r.item.roomTitle) || "—"}</span>,
   };
 
+  const serviceCol = c.serviceId ? [] : [service];
+
   const actions: DataColumn<Row> = {
     id: "actions",
     header: "Действия",
@@ -138,7 +142,7 @@ function columnsFor(type: QueueType, c: Ctx): DataColumn<Row>[] {
 
   switch (type) {
     case "room-uploads":
-      return [thumb, title, uploader, room, service, created, actions];
+      return [thumb, title, uploader, room, ...serviceCol, created, actions];
     case "photos":
       return [
         thumb,
@@ -156,7 +160,7 @@ function columnsFor(type: QueueType, c: Ctx): DataColumn<Row>[] {
             </div>
           ),
         },
-        service,
+        ...serviceCol,
         created,
         actions,
       ];
@@ -165,7 +169,7 @@ function columnsFor(type: QueueType, c: Ctx): DataColumn<Row>[] {
         title,
         { id: "slug", header: "Алиас", cell: r => <code className="font-mono text-[12px]">{str(r.item.slug) || "—"}</code> },
         { id: "owner", header: "Предложил", cell: r => <Who id={str(r.item.createdBy)} users={c.users} /> },
-        service,
+        ...serviceCol,
         created,
         actions,
       ];
@@ -178,10 +182,10 @@ function columnsFor(type: QueueType, c: Ctx): DataColumn<Row>[] {
  */
 export function QueueSection({ type, rows, scope, unreadable, ...ctx }: { type: QueueType; rows: Row[]; scope: Scope; /** Элементов, которые сервис прислал в непонятной форме: в числе меню они есть, строк из них нет. */ unreadable: number } & Ctx) {
   const info = TYPE_INFO[type];
-  const { nameOf, baseUrlOf, users, busy, onAct, onOpen } = ctx;
+  const { nameOf, baseUrlOf, users, busy, onAct, onOpen, serviceId } = ctx;
   const columns = useMemo(
-    () => columnsFor(type, { nameOf, baseUrlOf, users, busy, onAct, onOpen }),
-    [type, nameOf, baseUrlOf, users, busy, onAct, onOpen],
+    () => columnsFor(type, { nameOf, baseUrlOf, users, busy, onAct, onOpen, serviceId }),
+    [type, nameOf, baseUrlOf, users, busy, onAct, onOpen, serviceId],
   );
   const n = rows.length;
   const partial = scope.failed.length > 0;

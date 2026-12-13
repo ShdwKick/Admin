@@ -5,7 +5,7 @@ import { usePulse } from "../../../components/Shell";
 import { ToolHead } from "../../../components/ToolHead";
 import { Button } from "../../../components/ui/button";
 import { AuthRequiredError, ForbiddenError, HttpError, api, errorMessage } from "../../../lib/api";
-import { formatDateTime, ms, num, obj, str } from "../../../lib/format";
+import { formatDateTime, ms, num, obj, plural, str } from "../../../lib/format";
 import { usePoll } from "../../../lib/poll";
 import { svcPath } from "../shared";
 import type { ToolProps } from "../tools";
@@ -30,6 +30,12 @@ function Face({ rating }: { rating: number }) {
   return <span role="img" aria-label={label} title={label}>{face}</span>;
 }
 
+/** Оценка числом; число строкой («3») тоже принимаем, как str() принимает число, а ms() — строку: сервис вправе так отдать. */
+function ratingOf(v: unknown): number | null {
+  const n = num(v) ?? (typeof v === "string" && v.trim() !== "" ? num(Number(v)) : null);
+  return n ? n : null;
+}
+
 interface FeedbackRow {
   rowId: string;
   /** Непустая оценка (0 и «нет» — null): сводка считает по ней, а не по источнику. */
@@ -51,10 +57,10 @@ function toRows(items: unknown[]): FeedbackRow[] {
     const id = str(f.id) || `#${i}`;
     const n = seen.get(id) ?? 0;
     seen.set(id, n + 1);
-    const rating = num(f.rating);
+    const rating = ratingOf(f.rating);
     return {
       rowId: `${id}|${n}`,
-      rating: rating ? rating : null,
+      rating,
       message: str(f.message),
       widget: f.source === "widget",
       contact: str(f.contact),
@@ -68,6 +74,8 @@ function toRows(items: unknown[]): FeedbackRow[] {
 
 type View = { kind: "loading" } | { kind: "error"; text: string } | { kind: "ok"; rows: FeedbackRow[]; at: number };
 
+// Сортировка есть у оценки, источника, автора и даты: у них значение сравнимо. У сообщения, контакта и адреса
+// страницы — свободный текст, порядок по нему ничего не говорит, поэтому там её нет намеренно.
 const COLUMNS: DataColumn<FeedbackRow>[] = [
   { id: "rating", header: "Оценка", sort: "number", value: r => r.rating ?? 0, cell: r => (r.rating === null ? "—" : <span className="text-[18px] leading-none"><Face rating={r.rating} /></span>) },
   {
@@ -157,7 +165,7 @@ export default function FeedbackTool({ service }: ToolProps) {
               <span className="tabular-nums">{rated.filter(r => r.rating === v).length}</span>
             </span>
           ))}
-          <span className="text-[13px] text-ink-dim">из {rated.length} оценок</span>
+          <span className="text-[13px] text-ink-dim">из {rated.length} {plural(rated.length, "оценки", "оценок", "оценок")}</span>
         </p>
       )}
 
