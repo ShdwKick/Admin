@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import { EmptyState } from "../../components/EmptyState";
 import LibraryTool from "./LibraryTool";
+import PexelsImport from "./puzzle/PexelsImport";
 import RoomsTool from "./RoomsTool";
 import ServiceLogsTool from "./ServiceLogsTool";
 import { TOOL_LABEL, type ToolId, type ToolProps } from "./tools";
@@ -19,7 +20,7 @@ function inProgress(id: ToolId): ComponentType<ToolProps> {
 export const TOOL_VIEW: Record<ToolId, ComponentType<ToolProps>> = {
   rooms: RoomsTool,
   library: LibraryTool,
-  import: inProgress("import"),
+  import: PexelsImport,
   moderation: inProgress("moderation"),
   feedback: inProgress("feedback"),
   logs: ServiceLogsTool,

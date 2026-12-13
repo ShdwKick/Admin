@@ -1,6 +1,7 @@
 "use strict";
 /** Pexels: поиск фото и импорт выбранного в библиотеку Puzzle. */
 const { json, readJsonBody } = require("../http");
+const { UpstreamError } = require("../services");
 
 /** @returns {Promise<boolean>} true, если маршрут обработан (json() возвращает true). */
 async function handle(req, res, ctx) {
@@ -71,6 +72,10 @@ async function handle(req, res, ctx) {
       logSelf("info", "Admin-действие: импорт картинки с Pexels", { service: service.id, by: admin.username, title });
       return json(res, 200, data);
     } catch (e) {
+      // 413 Puzzle — фото больше его MAX_PHOTO_BYTES (переменная окружения сервиса, через /internal/* её не достать, а размер
+      // файла с Pexels неизвестен, пока он не скачан — предупредить заранее нечем): идёт наружу как 413, экран называет причину
+      // словами. Остальное — прежним 502. Решает статус UpstreamError, не текст сообщения.
+      if (e instanceof UpstreamError && e.status === 413) return json(res, 413, { error: "too_large" });
       return json(res, 502, { error: "upstream", message: e.message });
     }
   }
