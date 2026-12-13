@@ -68,7 +68,7 @@ function PhotoCard({ photo, checked, disabled, onToggle }: { photo: PexelsPhoto;
 
 /**
  * Импорт фото с Pexels в библиотеку Puzzle: поиск, выбор кликом по карточке, категория, остаток лимита, постраничная
- * выдача (по 24, зашито в роуте). Опроса нет. Выбор при листании и новом поиске сбрасывается — как в старой панели:
+ * выдача (по 24, зашито в роуте). Опроса нет. Выбор при листании и новом поиске сбрасывается; после импорта снимаются отметки у импортированных — как в старой панели:
  * это накидывание болванок в библиотеку, а не форма с данными.
  */
 export default function PexelsImport({ service, onStatsChanged }: ToolProps) {
@@ -156,6 +156,7 @@ export default function PexelsImport({ service, onStatsChanged }: ToolProps) {
     const catId = effectiveCategory;
     setImporting(true);
     let done = 0;
+    const imported = new Set<string>();
     const failures: Failure[] = [];
     const counter = { n: 0 };
     let stopped = false;
@@ -166,7 +167,7 @@ export default function PexelsImport({ service, onStatsChanged }: ToolProps) {
       if (alive.current) setReport({ kind: "progress", text: `Импортирую ${done + failures.length + 1} из ${chosen.length}…` });
       try {
         const out = await importPhoto(sid, photo, title, catId);
-        if (out === "ok") done++;
+        if (out === "ok") { done++; imported.add(photo.id); }
         else if (out === "too_large") failures.push({ label: title, reason: TOO_LARGE_REASON });
         else {
           // Ключ пропал на лету: остальные фото получат тот же отказ, гонять их незачем.
@@ -184,6 +185,10 @@ export default function PexelsImport({ service, onStatsChanged }: ToolProps) {
     if (done > 0) onStatsChanged?.();
     if (alive.current) {
       setImporting(false);
+      // Галочки снимаем только у реально импортированных (решение владельца: дубли не нужны, паритет со старой панелью,
+      // где отметки оставались, здесь снят намеренно). Не прошедшие остаются отмеченными: повторный клик дошлёт ровно их,
+      // а в отметках видно, что именно не получилось. Не импортировалось ничего — не снимается ничего.
+      if (imported.size > 0) setSelected(prev => new Set([...prev].filter(id => !imported.has(id))));
       if (stopped && done === 0 && failures.length === 0) setReport(null);
       else setReport({ kind: "summary", done, failed: failures.length, failures });
     }
