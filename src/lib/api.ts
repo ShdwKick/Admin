@@ -90,10 +90,22 @@ export const freshInit = (manual: boolean): RequestInit | undefined => (manual ?
  * Когда данные в ответе взяты у сервиса (мс) — для подписи «Обновлено». Берётся из поля dataAt, которое
  * кладёт сервер; нет поля (ответ не объект, поле не число) — время сейчас: лучше показать время ответа,
  * чем ничего, и в этом единственном случае подпись снова значит «когда получено».
+ *
+ * Запасной путь намеренно шумит в разработке. Молча он означал бы, что роут, забывший положить dataAt,
+ * возвращает подпись к прежнему вранью — и никто этого не заметит, потому что выглядит она точно так
+ * же. Тот же приём, что у стража rowTint в DataTable: в проде ветка вырезается, в разработке кричит.
  */
 export function dataAt(res: unknown): number {
   const v = res !== null && typeof res === "object" ? (res as { dataAt?: unknown }).dataAt : undefined;
-  return typeof v === "number" && Number.isFinite(v) ? v : Date.now();
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  if (import.meta.env.DEV) {
+    console.error(
+      "dataAt(): в ответе нет числового поля dataAt, подпись «Обновлено» покажет время ответа, а не возраст данных. " +
+        "Роут, обслуживающий экран с подписью, обязан его класть (см. ctx.dataAt на сервере). Ответ: ",
+      res,
+    );
+  }
+  return Date.now();
 }
 
 /**
