@@ -22,7 +22,7 @@ export default function PulseScreen() {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await refresh(); // не отклоняется; о сбое уже сказал usePoll
+    await refresh(true); // не отклоняется; о сбое уже сказал usePoll
     setRefreshing(false);
   };
 

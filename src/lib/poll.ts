@@ -41,10 +41,10 @@ interface PollOptions {
  *     действии, обязан поймать AuthRequiredError и позвать login() сам (см. api.ts). ForbiddenError, если fn её не поймала, — обычный сбой
  *     с текстом «нет доступа»; гейт «нет доступа» по ней показывает только Shell.
  *
- * refresh() — «Обновить» по требованию. Он НИКОГДА не отклоняется: резолвится
+ * refresh(manual) — обновление по требованию (аргумент и его смысл — в следующем разделе). Он НИКОГДА не отклоняется: резолвится
  * true, если fn отработала, и false, если упала (или нужен вход). Тост о сбое
- * уже показан самим usePoll — и для ручного вызова всегда, даже если сбой не
- * первый в серии: человек нажал и ждёт ответа. Кнопке остаётся только то, что
+ * уже показан самим usePoll — и для любого вызова refresh() всегда, даже если сбой
+ * не первый в серии: кто-то явно попросил обновить и ждёт ответа. Кнопке остаётся только то, что
  * ей нужно самой (снять спиннер, оставить подсказку), без своего try/catch и
  * своего тоста.
  *
@@ -52,14 +52,19 @@ interface PollOptions {
  * вызов fn не кончился, новый не стартует, а refresh() ждёт уже летящий. Не
  * звать fn напрямую — наслоение защита не поймает.
  *
- * ── Что fn узнаёт про вызов ──
- * fn получает manual: true, если вызов начат refresh() — любым, не только кнопкой: экран зовёт его же
- * после действия, при смене фильтра и (Логи, Метрики) на первую загрузку; всё это «человек хочет видеть
- * как сейчас». false — если вызов начал сам usePoll: таймер, возврат на вкладку, `immediate`. Экран передаёт признак в запрос: `api(path, freshInit(manual))` — при
- * manual сервер читает сервисы в обход своего десятисекундного кэша (кроме записей моложе 2 с, это порог
- * от зажатой кнопки), а автоматический тик кэшем пользуется. Экран, которому признак не нужен, его
- * просто не объявляет.
- * Принимаемый случай: если refresh() присоединился к уже летящему вызову, fn не вызывается второй раз —
+ * ── «Ручной» значит «человек нажал кнопку» ──
+ * refresh(manual) — аргумент ОБЯЗАТЕЛЕН, умолчания нет: на месте вызова видно, чей это вызов.
+ *   refresh(true)  — человек нажал «Обновить» или «Повторить»: он хочет видеть, что там сейчас.
+ *   refresh(false) — программный вызов: перечитать после действия, при смене фильтра или периода,
+ *                    при первой загрузке экрана. Свежесть тут ни к чему: мутация уже сбросила кэш
+ *                    того сервиса, которого касалась, а остальным обход кэша только добавил бы запросов
+ *                    (после каждого действия модерации веер по всем сервисам).
+ * fn получает этот признак как manual; для тика таймера, возврата на вкладку и `immediate` он false.
+ * Экран передаёт его в запрос: `api(path, freshInit(manual))` — при true сервер читает сервисы в обход
+ * своего десятисекундного кэша (кроме записей моложе 2 с, это порог от зажатой кнопки).
+ * На тосты и защиту от наслоения признак не влияет: любой refresh(), ручной или нет, ведёт себя как описано выше.
+ *
+ * Принимаемый случай: если refresh(true) присоединился к уже летящему вызову, fn не вызывается второй раз —
  * ни второго запроса, ни своего manual: данные придут из того вызова, то есть при автоматическом тике
  * они могут быть из кэша. Подпись «Обновлено» при этом остаётся правдой (она берёт возраст данных из
  * ответа, а не время нажатия), просто человек получил не самое свежее.
@@ -68,10 +73,10 @@ export function usePoll(
   fn: (manual: boolean) => Promise<void> | void,
   intervalMs: number,
   { immediate = true, auto = true }: PollOptions = {},
-): () => Promise<boolean> {
+): (manual: boolean) => Promise<boolean> {
   const fnRef = useRef(fn);
   fnRef.current = fn;
-  const tickRef = useRef<(manual: boolean) => Promise<boolean>>(async () => false);
+  const tickRef = useRef<(requested: boolean, manual: boolean) => Promise<boolean>>(async () => false);
   // Летящий вызов живёт вне эффекта: при смене интервала или переключении auto
   // эффект пересоздаётся, а запрос ещё в пути — новый тик не должен стартовать поверх него.
   const inflightRef = useRef<Promise<boolean> | null>(null);
@@ -111,13 +116,15 @@ export function usePoll(
         return false;
       }
     };
-    const tick = (manual: boolean): Promise<boolean> => {
+    // requested — вызов пришёл из refresh() (тост о сбое всегда, присоединение к летящему); manual — человек нажал
+    // кнопку (fn просит обход кэша). Это разные вопросы: refresh(false) тостит как просьба, но кэш не обходит.
+    const tick = (requested: boolean, manual: boolean): Promise<boolean> => {
       if (stopped) return Promise.resolve(false);
       if (inflightRef.current) {
-        if (manual) manualJoinedRef.current = true;
+        if (requested) manualJoinedRef.current = true;
         return inflightRef.current;
       }
-      manualJoinedRef.current = manual;
+      manualJoinedRef.current = requested;
       const p: Promise<boolean> = run(manual).finally(() => {
         if (inflightRef.current === p) inflightRef.current = null;
         manualJoinedRef.current = false;
@@ -129,7 +136,7 @@ export function usePoll(
 
     const start = () => {
       stop();
-      timer = setInterval(() => void tick(false), intervalMs);
+      timer = setInterval(() => void tick(false, false), intervalMs);
     };
     function stop() {
       if (timer !== undefined) clearInterval(timer);
@@ -139,7 +146,7 @@ export function usePoll(
       if (document.hidden) {
         stop();
       } else if (!stopped) {
-        void tick(false);
+        void tick(false, false);
         start();
       }
     };
@@ -150,7 +157,7 @@ export function usePoll(
     // фоновой вкладкой): разовый запрос по требованию от видимости не зависит.
     if (immediate && !startedRef.current && (!document.hidden || !auto)) {
       startedRef.current = true;
-      void tick(false);
+      void tick(false, false);
     }
     if (auto && !document.hidden) start();
     return () => {
@@ -161,5 +168,5 @@ export function usePoll(
     };
   }, [intervalMs, immediate, auto]);
 
-  return useCallback(() => tickRef.current(true), []);
+  return useCallback((manual: boolean) => tickRef.current(true, manual), []);
 }

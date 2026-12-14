@@ -124,8 +124,8 @@ export function ModerationView({ onForbidden, serviceId, onStatsChanged }: { onF
 
   /** Свежий список после действия; если refresh() присоединился к запросу, начатому до действия (его ответ отброшен), — ещё один. */
   const settle = useCallback(async () => {
-    const ok = await refresh();
-    if (ok && listStale.current) await refresh();
+    const ok = await refresh(false);
+    if (ok && listStale.current) await refresh(false);
     await refreshAfterAction();
     statsChangedRef.current?.();
   }, [refresh, refreshAfterAction]);
@@ -171,7 +171,7 @@ export function ModerationView({ onForbidden, serviceId, onStatsChanged }: { onF
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await refresh(); // не отклоняется; о сбое уже сказал usePoll
+    await refresh(true); // не отклоняется; о сбое уже сказал usePoll
     setRefreshing(false);
   };
 
@@ -205,7 +205,7 @@ export function ModerationView({ onForbidden, serviceId, onStatsChanged }: { onF
 
   let body;
   if (loadError !== null) {
-    body = <EmptyState kind="error" text={loadError.message} action={{ label: "Повторить", onClick: () => void refresh() }} />;
+    body = <EmptyState kind="error" text={loadError.message} action={{ label: "Повторить", onClick: () => void refresh(true) }} />;
   } else if (data === null) {
     body = <EmptyState kind="loading" />;
   } else {

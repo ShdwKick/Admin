@@ -90,12 +90,12 @@ export default function RoomsTool({ service }: ToolProps) {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await refresh(); // не отклоняется; о сбое уже сказал usePoll
+    await refresh(true); // не отклоняется; о сбое уже сказал usePoll
     setRefreshing(false);
   };
   const retry = () => {
     setView({ kind: "loading" });
-    void refresh();
+    void refresh(true);
   };
 
   const rows = view.kind === "ok" ? view.rows : [];

@@ -169,12 +169,12 @@ function MetricsLive({ onForbidden }: { onForbidden: () => void }) {
   // сама перезапросит, если период за это время сменился.
   useEffect(() => {
     setSwitching(true);
-    void refresh().finally(() => setSwitching(false));
+    void refresh(false).finally(() => setSwitching(false));
   }, [days, refresh]);
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await refresh(); // не отклоняется; о сбое уже сказал usePoll
+    await refresh(true); // не отклоняется; о сбое уже сказал usePoll
     setRefreshing(false);
   };
 
@@ -185,7 +185,7 @@ function MetricsLive({ onForbidden }: { onForbidden: () => void }) {
 
   let body;
   if (loadError !== null) {
-    body = <EmptyState kind="error" text={loadError} action={{ label: "Повторить", onClick: () => void refresh() }} />;
+    body = <EmptyState kind="error" text={loadError} action={{ label: "Повторить", onClick: () => void refresh(true) }} />;
   } else if (data === null) {
     body = <EmptyState kind="loading" />;
   } else if (services.length === 0) {

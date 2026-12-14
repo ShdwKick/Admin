@@ -38,7 +38,7 @@ export function HealthBanner() {
     } finally {
       setBusy(null); // занятость — только на время самого POST, не на обновление пульса (оно может идти до 5 с)
     }
-    void refresh(); // не отклоняется; о сбое скажет usePoll
+    void refresh(false); // действие, не просьба «покажи как сейчас»; не отклоняется; о сбое скажет usePoll
   };
   const toggleAck = () =>
     act("ack", "/api/health-check/acknowledge", post({ on: !h.acknowledged }));

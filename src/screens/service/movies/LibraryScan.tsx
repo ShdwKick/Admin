@@ -106,7 +106,7 @@ export default function LibraryScan({ service, onStatsChanged, active = true }: 
   // а повторов на каждый рендер нет: срабатывает только переход.
   const wasActive = useRef(active);
   useEffect(() => {
-    if (active && !wasActive.current) void refresh();
+    if (active && !wasActive.current) void refresh(false);
     wasActive.current = active;
   }, [active, refresh]);
 
@@ -150,7 +150,7 @@ export default function LibraryScan({ service, onStatsChanged, active = true }: 
 
   if (view.kind === "loading") return <EmptyState kind="loading" />;
   if (view.kind === "error") {
-    return <EmptyState kind="error" title="Не получилось загрузить состояние скана" text={view.text} action={{ label: "Повторить", onClick: () => { setView({ kind: "loading" }); void refresh(); } }} />;
+    return <EmptyState kind="error" title="Не получилось загрузить состояние скана" text={view.text} action={{ label: "Повторить", onClick: () => { setView({ kind: "loading" }); void refresh(true); } }} />;
   }
 
   const s = view.scan;

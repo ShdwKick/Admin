@@ -123,12 +123,12 @@ export function LogsView({ onForbidden, serviceId }: { onForbidden: () => void; 
   // а fn выше сама перезапросит, если фильтры за это время сменились.
   useEffect(() => {
     setSwitching(true);
-    void refresh().finally(() => setSwitching(false));
+    void refresh(false).finally(() => setSwitching(false));
   }, [key, refresh]);
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await refresh(); // не отклоняется; о сбое уже сказал usePoll
+    await refresh(true); // не отклоняется; о сбое уже сказал usePoll
     setRefreshing(false);
   };
 
@@ -191,7 +191,7 @@ export function LogsView({ onForbidden, serviceId }: { onForbidden: () => void; 
 
   let body;
   if (loadError !== null) {
-    body = <div className="p-6"><EmptyState kind="error" text={loadError} action={{ label: "Повторить", onClick: () => void refresh() }} /></div>;
+    body = <div className="p-6"><EmptyState kind="error" text={loadError} action={{ label: "Повторить", onClick: () => void refresh(true) }} /></div>;
   } else if (data === null) {
     body = <div className="p-6"><EmptyState kind="loading" /></div>;
   } else {

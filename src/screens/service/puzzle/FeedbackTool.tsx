@@ -144,7 +144,7 @@ export default function FeedbackTool({ service }: ToolProps) {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await refresh(); // не отклоняется; о сбое уже сказал usePoll
+    await refresh(true); // не отклоняется; о сбое уже сказал usePoll
     setRefreshing(false);
   };
 
@@ -157,7 +157,7 @@ export default function FeedbackTool({ service }: ToolProps) {
   if (view.kind === "loading") return <EmptyState kind="loading" />;
   if (view.kind === "unsupported") return <EmptyState kind="unsupported" text={`Сервис «${service.name}» обратную связь не ведёт — это не сбой.`} />;
   if (view.kind === "error") {
-    return <EmptyState kind="error" title="Не получилось загрузить обратную связь" text={view.text} action={{ label: "Повторить", onClick: () => { setView({ kind: "loading" }); void refresh(); } }} />;
+    return <EmptyState kind="error" title="Не получилось загрузить обратную связь" text={view.text} action={{ label: "Повторить", onClick: () => { setView({ kind: "loading" }); void refresh(true); } }} />;
   }
 
   return (

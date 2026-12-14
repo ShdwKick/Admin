@@ -79,7 +79,7 @@ export default function CollectionImport({ service, onStatsChanged }: ToolProps)
       setResult({ kind: "ok", data: obj(data) });
       setSlug("");
       onStatsChanged?.();
-      void refresh();
+      void refresh(false);
     } catch (e) {
       const text = fail(e);
       setResult(text === null ? { kind: "none" } : { kind: "error", text });
@@ -98,7 +98,7 @@ export default function CollectionImport({ service, onStatsChanged }: ToolProps)
     try {
       await api<unknown>(svcPath(service.id, `collections/${encodeURIComponent(c.id)}`), { method: "DELETE" });
       onStatsChanged?.();
-      await refresh();
+      await refresh(false);
     } catch (e) {
       const text = fail(e);
       if (text !== null) toast("error", `Не получилось: ${text}`);
@@ -152,7 +152,7 @@ export default function CollectionImport({ service, onStatsChanged }: ToolProps)
       <div className="flex flex-col gap-2">
         <h3 className="m-0 text-[13px] font-semibold text-ink">Заведённые подборки</h3>
         {list.kind === "loading" && <EmptyState kind="loading" />}
-        {list.kind === "error" && <EmptyState kind="error" title="Не получилось загрузить подборки" text={list.text} action={{ label: "Повторить", onClick: () => { setList({ kind: "loading" }); void refresh(); } }} />}
+        {list.kind === "error" && <EmptyState kind="error" title="Не получилось загрузить подборки" text={list.text} action={{ label: "Повторить", onClick: () => { setList({ kind: "loading" }); void refresh(true); } }} />}
         {list.kind === "ok" && (
           <div className="overflow-hidden rounded-2xl border border-card-border bg-card">
             <DataTable

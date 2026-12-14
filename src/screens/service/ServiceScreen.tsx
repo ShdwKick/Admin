@@ -73,7 +73,7 @@ function ServicePage({ id, tool }: { id: string; tool: string | undefined }) {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await refresh(); // не отклоняется; о сбое уже сказал usePoll
+    await refresh(true); // не отклоняется; о сбое уже сказал usePoll
     setRefreshing(false);
   };
 
@@ -158,7 +158,7 @@ function ServicePage({ id, tool }: { id: string; tool: string | undefined }) {
       </nav>
 
       {View && active ? (
-        <View key={active} service={{ id, name: service.name, baseUrl: service.baseUrl, ok: up }} onStatsChanged={() => void refresh()} />
+        <View key={active} service={{ id, name: service.name, baseUrl: service.baseUrl, ok: up }} onStatsChanged={() => void refresh(false)} />
       ) : (
         <EmptyState kind="unsupported" text={`Инструмента «${tool}» у сервиса «${service.name}» нет.`} />
       )}

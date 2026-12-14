@@ -202,7 +202,7 @@ function PeopleLive({ onForbidden }: { onForbidden: () => void }) {
       );
       // Сначала обновить список, потом сказать об успехе: иначе при упавшем
       // обновлении «готово» и «не удалось обновить» придут в обратном порядке.
-      await refresh();
+      await refresh(false);
       toast("success", d.done(data ?? {}));
     } catch (e) {
       // run зовут без await (из обработчиков меню), так что бросать отсюда нельзя —
@@ -310,7 +310,7 @@ function PeopleLive({ onForbidden }: { onForbidden: () => void }) {
       <div className="p-6">
         {loadError.status === 501
           ? <EmptyState kind="unsupported" title="Управление людьми не настроено" text="В Админке не задан сервис входа (auth в SERVICES_JSON)." />
-          : <EmptyState kind="error" text={loadError.message} action={{ label: "Повторить", onClick: () => void refresh() }} />}
+          : <EmptyState kind="error" text={loadError.message} action={{ label: "Повторить", onClick: () => void refresh(true) }} />}
       </div>
     );
   } else if (users === null) {

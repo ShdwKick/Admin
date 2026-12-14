@@ -13,8 +13,8 @@ interface PulseContextValue {
   pulse: Pulse;
   /** Возраст данных пульса (мс): самый старый из моментов, когда взяты статистика, логи и очереди, — «не новее чем» (при ответе из кэша это раньше, чем пульс запрошен). При сбое фонового обновления на экране остаются прошлые данные. */
   updatedAt: number;
-  /** Обновить сейчас. Не отклоняется: true — получилось, false — нет (тост уже показан usePoll). */
-  refresh: () => Promise<boolean>;
+  /** Обновить сейчас. manual: true — человек нажал кнопку (читать сервисы в обход кэша), false — программный вызов, например после действия. Не отклоняется: true — получилось, false — нет (тост уже показан usePoll). */
+  refresh: (manual: boolean) => Promise<boolean>;
   /** Подставить свежее состояние health-check, пришедшее ответом на действие, не дожидаясь пульса. */
   setHealth: (health: HealthState) => void;
   /** Экран, поймавший 403 на своём действии, зовёт это: оболочка заменяется на «нет доступа». */
@@ -111,9 +111,9 @@ function LiveShell({ initial, onForbidden }: { initial: Pulse; onForbidden: () =
     setPulse(p => ({ ...p, totals: { ...p.totals, pendingModeration: Math.max(0, p.totals.pendingModeration + delta) } }));
   }, []);
   const refreshAfterAction = useCallback(async () => {
-    let ok = await refresh();
+    let ok = await refresh(false);
     // refresh() мог присоединиться к пульсу, начатому до действия: его число отброшено, спросим заново.
-    if (ok && pendingStale.current) ok = await refresh();
+    if (ok && pendingStale.current) ok = await refresh(false);
     return ok;
   }, [refresh]);
   const value = useMemo(

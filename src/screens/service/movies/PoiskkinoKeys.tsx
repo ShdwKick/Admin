@@ -77,13 +77,13 @@ export default function PoiskkinoKeys({ service }: ToolProps) {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await refresh();
+    await refresh(true);
     setRefreshing(false);
   };
 
   if (view.kind === "loading") return <EmptyState kind="loading" />;
   if (view.kind === "error") {
-    return <EmptyState kind="error" title="Не получилось загрузить ключи" text={view.text} action={{ label: "Повторить", onClick: () => { setView({ kind: "loading" }); void refresh(); } }} />;
+    return <EmptyState kind="error" title="Не получилось загрузить ключи" text={view.text} action={{ label: "Повторить", onClick: () => { setView({ kind: "loading" }); void refresh(true); } }} />;
   }
 
   return (
