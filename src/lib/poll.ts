@@ -60,11 +60,14 @@ interface PollOptions {
  *                    того сервиса, которого касалась, а остальным обход кэша только добавил бы запросов
  *                    (после каждого действия модерации веер по всем сервисам).
  * fn получает этот признак как manual; для тика таймера, возврата на вкладку и `immediate` он false.
- * Экран передаёт его в запрос: `api(path, freshInit(manual))` — при true сервер читает сервисы в обход
- * своего десятисекундного кэша (кроме записей моложе 2 с, это порог от зажатой кнопки).
+ * Экран, который ходит в сервисы, передаёт его в запрос: `api(path, freshInit(manual))` — при true сервер
+ * читает их в обход своего десятисекундного кэша (кроме записей моложе 2 с, это порог от зажатой кнопки).
+ * Экраны, которым обход не нужен, признак не передают и принимают fn без него: «Люди» и импорт подборки
+ * (ошибки не кэшируются, залипать нечему) и скан библиотеки (сервер и так читает его с cache: false).
  * На тосты и защиту от наслоения признак не влияет: любой refresh(), ручной или нет, ведёт себя как описано выше.
  *
- * Принимаемый случай: если refresh(true) присоединился к уже летящему вызову, fn не вызывается второй раз —
+ * Принимаемый случай: если refresh(true) присоединился к уже летящему вызову — тику таймера или, что
+ * вероятнее, чужому refresh(false) после действия, — fn не вызывается второй раз —
  * ни второго запроса, ни своего manual: данные придут из того вызова, то есть при автоматическом тике
  * они могут быть из кэша. Подпись «Обновлено» при этом остаётся правдой (она берёт возраст данных из
  * ответа, а не время нажатия), просто человек получил не самое свежее.
@@ -81,10 +84,10 @@ export function usePoll(
   // эффект пересоздаётся, а запрос ещё в пути — новый тик не должен стартовать поверх него.
   const inflightRef = useRef<Promise<boolean> | null>(null);
   // Состояние защиты целиком вне эффекта, рядом с inflightRef: иначе после пересоздания
-  // эффекта тик новой копии и run() старой читали бы разные «failing»/«manualJoined» —
+  // эффекта тик новой копии и run() старой читали бы разные «failing»/«requestedJoined» —
   // кнопка на летящем запросе осталась бы без тоста, а серия сбоев тостила бы заново.
   const failingRef = useRef(false); // идёт серия сбоев: тост уже показан
-  const manualJoinedRef = useRef(false); // к летящему вызову присоединилась кнопка
+  const requestedJoinedRef = useRef(false); // к летящему вызову присоединился refresh() — чей угодно, не только кнопки
   // Немедленный вызов (`immediate`) уже был: эффект пересоздаётся при смене auto/intervalMs, а «загрузить при
   // первом запуске» не значит «загружать при каждом пересоздании» — иначе скрытый экран, у которого auto стал
   // false, слал бы лишний запрос и мог бы тостить об ошибке на чужом экране.
@@ -107,10 +110,11 @@ export function usePoll(
           return false;
         }
         console.error("poll:", e);
-        // Ручной вызов тостит всегда и с repeat: иначе дедупликация тостов съела бы второе нажатие
-        // на лежащем сервисе (текст сбоя тот же, ошибка живёт 9 с) — и кнопка молчала бы.
-        if (!failingRef.current || manualJoinedRef.current) {
-          toast("error", `Не удалось обновить данные: ${errorMessage(e)}`, { repeat: manualJoinedRef.current });
+        // Вызов из refresh() тостит всегда и с repeat: иначе дедупликация тостов съела бы второе нажатие
+        // на лежащем сервисе (текст сбоя тот же, ошибка живёт 9 с) — и кнопка молчала бы. Условие именно
+        // «пришёл из refresh()», а не «человек нажал»: ждёт ответа и программная просьба тоже.
+        if (!failingRef.current || requestedJoinedRef.current) {
+          toast("error", `Не удалось обновить данные: ${errorMessage(e)}`, { repeat: requestedJoinedRef.current });
         }
         failingRef.current = true;
         return false;
@@ -121,13 +125,13 @@ export function usePoll(
     const tick = (requested: boolean, manual: boolean): Promise<boolean> => {
       if (stopped) return Promise.resolve(false);
       if (inflightRef.current) {
-        if (requested) manualJoinedRef.current = true;
+        if (requested) requestedJoinedRef.current = true;
         return inflightRef.current;
       }
-      manualJoinedRef.current = requested;
+      requestedJoinedRef.current = requested;
       const p: Promise<boolean> = run(manual).finally(() => {
         if (inflightRef.current === p) inflightRef.current = null;
-        manualJoinedRef.current = false;
+        requestedJoinedRef.current = false;
       });
       inflightRef.current = p;
       return p;
