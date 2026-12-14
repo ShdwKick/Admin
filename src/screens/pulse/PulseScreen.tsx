@@ -32,7 +32,7 @@ export default function PulseScreen() {
     <div className="mx-auto flex max-w-5xl flex-col gap-4 [container-type:inline-size]">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h1 className="m-0 text-2xl font-semibold text-accent-text">Пульс</h1>
-        <span className="ml-auto text-xs text-ink-dim" title="Когда данные получены в последний раз">
+        <span className="ml-auto text-xs text-ink-dim" title="Данные не новее этого времени: так давно взяты самые старые из ответов сервисов (ответ мог прийти из кэша Админки, он живёт 10 с)">
           Обновлено: {formatDateTime(updatedAt)}
         </span>
         <Button size="sm" variant="ghost" onClick={() => void onRefresh()} disabled={refreshing}>

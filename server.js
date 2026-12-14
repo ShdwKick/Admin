@@ -82,7 +82,7 @@ const path = require("path");
 
 const { json, BodyTooLargeError, serveApp, serveStatic, serveBundle } = require("./server/http");
 const auth = require("./server/auth");
-const { getServices, getAuthService, callService, fetchServiceStats, relayModerationNotification, ADMIN_INTERNAL_KEY } = require("./server/services");
+const { getServices, getAuthService, callService, callServiceAged, freshCalls, fetchServiceStats, relayModerationNotification, ADMIN_INTERNAL_KEY } = require("./server/services");
 const { logSelf, recent } = require("./server/self-log");
 const { openMetricsDb } = require("./server/metrics-db");
 const { createHealthCheck } = require("./server/health-check");
@@ -147,7 +147,8 @@ const baseCtx = {
   services: SERVICES,                 // Service[] из SERVICES_JSON
   authService: AUTH_SERVICE,          // сервис с id "auth" или null
   callService,                        // (service, path, init?) → данные; GET кэшируется на 10 с
-  fetchServiceStats,                  // (service) → {id, name, ok, …}
+  callServiceAged,                    // то же → { data, fetchedAt }: когда данные взяты у сервиса (для подписи «Обновлено»)
+  fetchServiceStats,                  // (service) → {id, name, ok, …, fetchedAt при ok}
   relayModerationNotification,        // (service, data) — релей уведомлений в Auth
   logSelf,                            // (level, message, meta?)
   recent,                             // (limit) → последние записи своего лога
@@ -193,7 +194,10 @@ const server = http.createServer(async (req, res) => {
       const admin = await auth.requireAdmin(req);
       if (!admin) return json(res, 403, { error: "forbidden", message: "Доступ только для админов BurningHouse" });
 
-      const ctx = { ...baseCtx, url, path: p, method, admin };
+      // «Обновить» шлёт Cache-Control: no-cache (см. api.ts): все чтения сервисов этого запроса обходят
+      // кэш (кроме записей моложе порога, см. fresh в services.js). Роутам про заголовок знать не нужно.
+      const fresh = /(^|,)\s*no-cache\s*(,|$)/i.test(req.headers["cache-control"] || "");
+      const ctx = { ...baseCtx, ...(fresh ? freshCalls : {}), url, path: p, method, admin };
       for (const route of routes) {
         // writableEnded: роут мог ответить сам (writeHead/end) и забыть вернуть true.
         if (await route.handle(req, res, ctx) || res.writableEnded) return;

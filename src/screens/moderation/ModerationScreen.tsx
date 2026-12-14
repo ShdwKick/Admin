@@ -4,11 +4,11 @@ import { ServiceMarkSlot } from "../../components/ServiceMark";
 import { usePulse } from "../../components/Shell";
 import { Button } from "../../components/ui/button";
 import { ForbiddenGate } from "../Gate";
-import { AuthRequiredError, ForbiddenError, HttpError, api, errorMessage } from "../../lib/api";
+import { AuthRequiredError, ForbiddenError, HttpError, api, dataAt, errorMessage, freshInit } from "../../lib/api";
 import { formatDateTime } from "../../lib/format";
 import { usePoll } from "../../lib/poll";
 import { cn } from "../../lib/utils";
-import { QUEUE_TYPES, type ModerationFailure, type ModerationQueue, type ModerationResponse, type QueueType, type UserRecord } from "../../lib/types";
+import { QUEUE_TYPES, type ModerationFailure, type ModerationQueue, type ModerationResponse, type QueueType, type Stamped, type UserRecord } from "../../lib/types";
 import { useRowActions } from "./actions";
 import { useAsk } from "./AskDialog";
 import { pill } from "../../components/pill";
@@ -38,7 +38,7 @@ export default function ModerationScreen() {
 const NO_QUEUES: ModerationQueue[] = [];
 const NO_FAILED: ModerationFailure[] = [];
 
-interface Loaded { queues: ModerationQueue[]; failed: ModerationFailure[]; at: number }
+type Loaded = Stamped<{ queues: ModerationQueue[]; failed: ModerationFailure[] }>;
 
 /**
  * Сами очереди: опрос, фильтр, таблицы, диалоги. Без serviceId — сводный экран «Модерация». С serviceId —
@@ -75,10 +75,10 @@ export function ModerationView({ onForbidden, serviceId, onStatsChanged }: { onF
 
   // Единственный опрос — usePoll (контракт ошибок в poll.ts): пока данных нет, сбой рисуем
   // сами и не пробрасываем; когда они есть — бросаем, тост покажет usePoll.
-  const refresh = usePoll(async () => {
+  const refresh = usePoll(async manual => {
     try {
       const started = epoch.current;
-      const res = await api<ModerationResponse>("/api/moderation");
+      const res = await api<ModerationResponse>("/api/moderation", freshInit(manual));
       if (!Array.isArray(res?.queues)) throw new Error("неожиданный ответ /api/moderation");
       const queues = res.queues
         .filter(q => q && QUEUE_TYPES.includes(q.type) && typeof q.serviceId === "string")
@@ -87,7 +87,7 @@ export function ModerationView({ onForbidden, serviceId, onStatsChanged }: { onF
       await loadUsers(queues);
       if (epoch.current !== started) { listStale.current = true; return; }
       listStale.current = false;
-      const fresh = { queues, failed, at: Date.now() };
+      const fresh = { queues, failed, at: dataAt(res) };
       dataRef.current = fresh;
       setData(fresh);
       setLoadError(null);
@@ -270,7 +270,7 @@ export function ModerationView({ onForbidden, serviceId, onStatsChanged }: { onF
             <span className="text-xs text-ink-dim">очереди всех сервисов, по типам</span>
           </>
         )}
-        {data && <span className="ml-auto text-xs text-ink-dim" title="Когда очереди получены в последний раз">Обновлено: {formatDateTime(data.at)}</span>}
+        {data && <span className="ml-auto text-xs text-ink-dim" title="Данные не новее этого времени: так давно взяты самые старые из ответов сервисов (ответ мог прийти из кэша Админки, он живёт 10 с)">Обновлено: {formatDateTime(data.at)}</span>}
         <Button size="sm" variant="ghost" className={data ? undefined : "ml-auto"} onClick={() => void onRefresh()} disabled={refreshing}>
           {refreshing ? "Обновляю…" : "Обновить"}
         </Button>

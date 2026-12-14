@@ -5,9 +5,10 @@ import { Sparkline, type SparkPoint } from "../../components/Sparkline";
 import { pill } from "../../components/pill";
 import { Button } from "../../components/ui/button";
 import { ForbiddenGate } from "../Gate";
-import { AuthRequiredError, ForbiddenError, HttpError, api, errorMessage } from "../../lib/api";
+import { AuthRequiredError, ForbiddenError, HttpError, api, dataAt, errorMessage, freshInit } from "../../lib/api";
 import { formatDateTime, formatNumber, isObj, plural } from "../../lib/format";
 import { usePoll } from "../../lib/poll";
+import type { Stamped } from "../../lib/types";
 import { cn } from "../../lib/utils";
 
 // ───────────────────────── Форма данных ─────────────────────────
@@ -19,6 +20,8 @@ import { cn } from "../../lib/utils";
  */
 interface RawMetrics {
   days?: number;
+  /** Когда данные взяты (мс). Кэша между БД и ответом нет, так что это время ответа. */
+  dataAt?: number;
   services?: { id?: string; name?: string; points?: unknown }[];
 }
 
@@ -50,13 +53,12 @@ export interface MetricsService {
 
 type RawService = NonNullable<RawMetrics["services"]>[number];
 
-interface Loaded {
+type Loaded = Stamped<{
   /** Период, под который получен ответ (из запроса; ответ его эхом подтверждает). */
   days: number;
   /** Ответ как есть: разбор — в useMemo, а не на каждую отрисовку. */
   raw: RawService[];
-  at: number;
-}
+}>;
 
 const RANGES = [
   { days: 7, label: "7 дней" },
@@ -139,16 +141,16 @@ function MetricsLive({ onForbidden }: { onForbidden: () => void }) {
   // Единственный опрос — usePoll (контракт ошибок в poll.ts): пока данных нет, сбой рисуем сами и не
   // пробрасываем; когда они есть — бросаем, тост покажет usePoll.
   const refresh = usePoll(
-    async () => {
+    async manual => {
       try {
         let d: number;
         let res: RawMetrics;
         // Период могли сменить, пока запрос летел: ответ на прежний не показываем, спрашиваем заново.
         do {
           d = daysRef.current;
-          res = await api<RawMetrics>(`/api/metrics?days=${d}`);
+          res = await api<RawMetrics>(`/api/metrics?days=${d}`, freshInit(manual)); // ручка читает свою БД, кэша сервисов тут нет: заголовок единообразия ради
         } while (d !== daysRef.current);
-        setData({ days: d, raw: checkMetrics(res), at: Date.now() });
+        setData({ days: d, raw: checkMetrics(res), at: dataAt(res) });
         setLoadError(null);
         loaded.current = true;
       } catch (e) {
@@ -210,7 +212,7 @@ function MetricsLive({ onForbidden }: { onForbidden: () => void }) {
         <span className="text-xs text-ink-dim">история счётчиков сервисов: один снимок в час</span>
         {/* Время и кнопка — одним куском: при переносе они не разъезжаются по разным строкам. */}
         <div className="ml-auto flex max-w-full flex-none flex-wrap items-baseline gap-x-3">
-          {data && <span className="text-xs text-ink-dim" title="Когда данные получены в последний раз">Обновлено: {formatDateTime(data.at)}</span>}
+          {data && <span className="text-xs text-ink-dim" title="Когда история прочитана из базы Админки (кэша между ними нет)">Обновлено: {formatDateTime(data.at)}</span>}
           <Button size="sm" variant="ghost" onClick={() => void onRefresh()} disabled={refreshing}>
             {refreshing ? "Обновляю…" : "Обновить"}
           </Button>

@@ -1,7 +1,7 @@
 "use strict";
 /** Сводка по всем сервисам (/api/overview), «Пульс» (/api/pulse) и снимок одного сервиса (/api/services/:id/stats). */
 const { json } = require("../http");
-const { countErrorsSince, buildFeed, buildQueues, logFailures } = require("../aggregate");
+const { countErrorsSince, buildFeed, buildQueues, logFailures, oldestAt } = require("../aggregate");
 const { fetchLogSources } = require("./logs");
 const { fetchModerationSources } = require("./moderation");
 
@@ -59,6 +59,8 @@ async function handle(req, res, ctx) {
       feed: buildFeed(logSources, { limit: FEED_LIMIT }),
       health: health.state,
       failed,
+      // Самый старый из моментов, когда взяты статистика, логи и очереди: «данные не новее чем» (см. oldestAt).
+      dataAt: oldestAt([...results, ...logSources, ...modSources].map(r => r.fetchedAt)),
     });
   }
 
@@ -67,7 +69,10 @@ async function handle(req, res, ctx) {
   if (statsMatch && method === "GET") {
     const service = services.find(s => s.id === statsMatch[1]);
     if (!service) return json(res, 404, { error: "unknown_service" });
-    return json(res, 200, await fetchServiceStats(service));
+    // Лежащий сервис данных не дал, fetchedAt у него нет: ответ про «сейчас» (ошибка свежа), поэтому now.
+    const r = await fetchServiceStats(service);
+    const { fetchedAt, ...rest } = r;
+    return json(res, 200, { ...rest, dataAt: oldestAt([fetchedAt]) });
   }
 
   return false;

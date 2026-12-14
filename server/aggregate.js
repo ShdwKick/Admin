@@ -179,4 +179,15 @@ function buildQueues(sources) {
   return { queues, failed };
 }
 
-module.exports = { QUEUE_TYPES, mergeLogs, logFailures, countErrorsSince, buildFeed, buildQueues };
+/**
+ * Возраст ответа сводной ручки: САМЫЙ СТАРЫЙ из моментов, когда данные взяты у сервисов (fetchedAt из
+ * callServiceAged), то есть «данные не новее чем». Источники без данных (отказ, собственный лог)
+ * не учитываются; нет ни одного — now: нечего считать устаревшим.
+ * @param {Array<number|undefined>} times
+ */
+function oldestAt(times, now = Date.now()) {
+  const t = times.filter(Number.isFinite);
+  return t.length ? Math.min(...t) : now;
+}
+
+module.exports = { oldestAt, QUEUE_TYPES, mergeLogs, logFailures, countErrorsSince, buildFeed, buildQueues };

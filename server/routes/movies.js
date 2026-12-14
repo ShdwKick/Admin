@@ -1,11 +1,11 @@
 "use strict";
 /** Библиотека фильмов: скан, карточка, очередь деталей, ключи poiskkino, подборки, импорт по параметрам. */
-const { json, BodyTooLargeError, readJsonBody } = require("../http");
+const { json, withDataAt, BodyTooLargeError, readJsonBody } = require("../http");
 const { UpstreamError } = require("../services");
 
 /** @returns {Promise<boolean>} true, если маршрут обработан (json() возвращает true). */
 async function handle(req, res, ctx) {
-  const { path: p, method, admin, services, callService, logSelf } = ctx;
+  const { path: p, method, admin, services, callService, callServiceAged, logSelf } = ctx;
 
   // Расширение библиотеки диапазоном kinopoisk_id (сейчас реализовано
   // только у Movies, см. её server.js /internal/library/scan) — тот же
@@ -77,7 +77,8 @@ async function handle(req, res, ctx) {
     const service = services.find(s => s.id === detailQueueMatch[1]);
     if (!service) return json(res, 404, { error: "unknown_service" });
     try {
-      return json(res, 200, await callService(service, "/internal/movies/detail-queue"));
+      const { data, fetchedAt } = await callServiceAged(service, "/internal/movies/detail-queue");
+      return json(res, 200, withDataAt(data, fetchedAt));
     } catch (e) {
       return json(res, 502, { error: "upstream", message: e.message });
     }
@@ -91,7 +92,8 @@ async function handle(req, res, ctx) {
     const service = services.find(s => s.id === poiskkinoKeysMatch[1]);
     if (!service) return json(res, 404, { error: "unknown_service" });
     try {
-      return json(res, 200, await callService(service, "/internal/poiskkino/keys"));
+      const { data, fetchedAt } = await callServiceAged(service, "/internal/poiskkino/keys");
+      return json(res, 200, withDataAt(data, fetchedAt));
     } catch (e) {
       return json(res, 502, { error: "upstream", message: e.message });
     }

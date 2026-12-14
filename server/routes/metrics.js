@@ -27,7 +27,9 @@ async function handle(req, res, ctx) {
         return { ...stats, ts: row.ts };
       }),
     }));
-    return json(res, 200, { days, services });
+    // Кэша между БД и ответом нет: данные взяты сейчас, это и есть dataAt (когда снимок записан в БД — отдельный вопрос,
+    // у каждой точки есть свой ts).
+    return json(res, 200, { days, services, dataAt: Date.now() });
   }
 
   return false;

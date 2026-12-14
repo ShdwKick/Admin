@@ -5,10 +5,10 @@ import { pill } from "../../components/pill";
 import { usePulse } from "../../components/Shell";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
-import { AuthRequiredError, ForbiddenError, HttpError, api, errorMessage } from "../../lib/api";
+import { AuthRequiredError, ForbiddenError, HttpError, api, dataAt, errorMessage, freshInit } from "../../lib/api";
 import { formatDate, formatDateTime, formatNumber, ms, num, plural, str } from "../../lib/format";
 import { usePoll } from "../../lib/poll";
-import type { LoadState, Room, Unsupported } from "../../lib/types";
+import type { LoadState, Room, Stamped, Unsupported } from "../../lib/types";
 import RoomDialog from "./RoomDialog";
 import { svcPath } from "./shared";
 import { hasRoomDetail, type ToolProps } from "./tools";
@@ -56,7 +56,7 @@ function toRows(rooms: unknown[]): RoomRow[] {
  * Вид экрана. unsupported — сервис ответил 404 (у него нет /internal/rooms): это «так задумано», а не сбой,
  * и различаем мы это ТОЛЬКО по статусу ответа (сервер отдаёт 404 лишь на 404 сервиса, остальное — 502).
  */
-type View = LoadState<{ rows: RoomRow[]; at: number }, Unsupported>;
+type View = LoadState<Stamped<{ rows: RoomRow[] }>, Unsupported>;
 
 export default function RoomsTool({ service }: ToolProps) {
   const { onForbidden } = usePulse();
@@ -70,11 +70,11 @@ export default function RoomsTool({ service }: ToolProps) {
   // Единственный источник запросов — usePoll (контракт ошибок в poll.ts); таймера нет (auto: false), обновление — кнопкой.
   // Пока данных нет, сбой рисуем сами и не пробрасываем; когда они есть — бросаем, тост покажет usePoll.
   const refresh = usePoll(
-    async () => {
+    async manual => {
       try {
-        const res = await api<{ rooms?: unknown }>(svcPath(service.id, "rooms"));
+        const res = await api<{ rooms?: unknown }>(svcPath(service.id, "rooms"), freshInit(manual));
         if (res?.rooms != null && !Array.isArray(res.rooms)) throw new Error("неожиданный ответ сервиса: rooms не список");
-        setView({ kind: "ok", rows: toRows(res?.rooms ?? []), at: Date.now() });
+        setView({ kind: "ok", rows: toRows(res?.rooms ?? []), at: dataAt(res) });
         loaded.current = true;
       } catch (e) {
         if (e instanceof AuthRequiredError) throw e;
@@ -163,7 +163,7 @@ export default function RoomsTool({ service }: ToolProps) {
             {isFiltered ? `${n} из ${rows.length}` : `${n} ${plural(n, "комната", "комнаты", "комнат")}`}
           </span>
           <span className="ml-auto flex items-center gap-2">
-            <span className="text-xs text-ink-dim" title="Когда список получен в последний раз">Обновлено: {formatDateTime(view.at)}</span>
+            <span className="text-xs text-ink-dim" title="Данные не новее этого времени: так давно они взяты у сервиса (ответ мог прийти из кэша Админки, он живёт 10 с)">Обновлено: {formatDateTime(view.at)}</span>
             <Button size="sm" variant="ghost" onClick={() => void onRefresh()} disabled={refreshing}>{refreshing ? "Обновляю…" : "Обновить"}</Button>
           </span>
         </div>

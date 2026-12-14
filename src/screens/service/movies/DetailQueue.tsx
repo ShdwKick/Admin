@@ -2,8 +2,8 @@ import { useRef, useState } from "react";
 import { EmptyState } from "../../../components/EmptyState";
 import { usePulse } from "../../../components/Shell";
 import { Button } from "../../../components/ui/button";
-import { AuthRequiredError, ForbiddenError, HttpError, api, errorMessage } from "../../../lib/api";
-import type { LoadState } from "../../../lib/types";
+import { AuthRequiredError, ForbiddenError, HttpError, api, dataAt, errorMessage, freshInit } from "../../../lib/api";
+import type { LoadState, Stamped } from "../../../lib/types";
 import { formatDateTime, formatNumber, ms, num, obj } from "../../../lib/format";
 import { usePoll } from "../../../lib/poll";
 import type { ToolProps } from "../tools";
@@ -11,7 +11,7 @@ import { Facts, Row } from "../../../components/Facts";
 import { ToolHead } from "../../../components/ToolHead";
 import { svcPath } from "../shared";
 
-type View = LoadState<{ pending: number | null; oldest: number | null; apiUsage: string; at: number }>;
+type View = LoadState<Stamped<{ pending: number | null; oldest: number | null; apiUsage: string }>>;
 
 /** Очередь докачки деталей фильмов: только видимость. Один запрос при заходе и кнопка «Обновить», таймера нет. */
 export default function DetailQueue({ service }: ToolProps) {
@@ -21,10 +21,11 @@ export default function DetailQueue({ service }: ToolProps) {
   const loaded = useRef(false);
 
   const refresh = usePoll(
-    async () => {
+    async manual => {
       try {
-        const r = obj(await api<unknown>(svcPath(service.id, "movies/detail-queue")));
-        setView({ kind: "ok", pending: num(r.pending), oldest: ms(r.oldestRequestedAt), apiUsage: typeof r.apiUsage === "string" ? r.apiUsage : "", at: Date.now() });
+        const res = await api<unknown>(svcPath(service.id, "movies/detail-queue"), freshInit(manual));
+        const r = obj(res);
+        setView({ kind: "ok", pending: num(r.pending), oldest: ms(r.oldestRequestedAt), apiUsage: typeof r.apiUsage === "string" ? r.apiUsage : "", at: dataAt(res) });
         loaded.current = true;
       } catch (e) {
         if (e instanceof AuthRequiredError) throw e;
@@ -60,7 +61,7 @@ export default function DetailQueue({ service }: ToolProps) {
       </Facts>
       <div className="flex flex-wrap items-center gap-3">
         <Button onClick={() => void onRefresh()} disabled={refreshing}>{refreshing ? "Обновляю…" : "Обновить"}</Button>
-        <span className="text-xs text-ink-dim" title="Когда данные получены в последний раз">Обновлено: {formatDateTime(view.at)}</span>
+        <span className="text-xs text-ink-dim" title="Данные не новее этого времени: так давно они взяты у сервиса (ответ мог прийти из кэша Админки, он живёт 10 с)">Обновлено: {formatDateTime(view.at)}</span>
       </div>
     </div>
   );

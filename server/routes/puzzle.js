@@ -1,6 +1,6 @@
 "use strict";
 /** Puzzle: комнаты, библиотека картинок, категории, названия, обратная связь. */
-const { json, BodyTooLargeError, readJsonBody } = require("../http");
+const { json, withDataAt, BodyTooLargeError, readJsonBody } = require("../http");
 const { UpstreamError } = require("../services");
 
 /**
@@ -20,7 +20,7 @@ function roomsFailure(res, e) {
 
 /** @returns {Promise<boolean>} true, если маршрут обработан (json() возвращает true). */
 async function handle(req, res, ctx) {
-  const { path: p, method, admin, services, callService, logSelf } = ctx;
+  const { path: p, method, admin, services, callService, callServiceAged, logSelf } = ctx;
 
   // Список "комнат" (общих групп с кодом приглашения — trips у Trip, rooms у
   // Movies, если появится). Не все сервисы это реализуют — тогда сервис
@@ -30,7 +30,8 @@ async function handle(req, res, ctx) {
     const service = services.find(s => s.id === roomsMatch[1]);
     if (!service) return json(res, 404, { error: "unknown_service" });
     try {
-      return json(res, 200, await callService(service, "/internal/rooms"));
+      const { data, fetchedAt } = await callServiceAged(service, "/internal/rooms");
+      return json(res, 200, withDataAt(data, fetchedAt));
     } catch (e) {
       return roomsFailure(res, e);
     }
@@ -211,8 +212,10 @@ async function handle(req, res, ctx) {
   if (feedbackMatch && method === "GET") {
     const service = services.find(s => s.id === feedbackMatch[1]);
     if (!service) return json(res, 404, { error: "unknown_service" });
-    try { return json(res, 200, await callService(service, "/internal/feedback")); }
-    catch (e) { return roomsFailure(res, e); }
+    try {
+      const { data, fetchedAt } = await callServiceAged(service, "/internal/feedback");
+      return json(res, 200, withDataAt(data, fetchedAt));
+    } catch (e) { return roomsFailure(res, e); }
   }
 
   return false;

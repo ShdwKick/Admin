@@ -4,12 +4,12 @@ import { EmptyState } from "../../components/EmptyState";
 import { ServiceMarkSlot } from "../../components/ServiceMark";
 import { usePulse } from "../../components/Shell";
 import { ForbiddenGate } from "../Gate";
-import { AuthRequiredError, ForbiddenError, HttpError, api, errorMessage } from "../../lib/api";
+import { AuthRequiredError, ForbiddenError, HttpError, api, dataAt, errorMessage, freshInit } from "../../lib/api";
 import { formatDateTime, plural } from "../../lib/format";
 import { usePoll } from "../../lib/poll";
 import { cn } from "../../lib/utils";
 import { LogFilters, isFiltered, logParams, queryKey, useLogFilters } from "./LogFilters";
-import type { LogEntry, LogsResponse } from "../../lib/types";
+import type { LogEntry, LogsResponse, Stamped } from "../../lib/types";
 
 const LIMIT = 200;
 
@@ -48,7 +48,7 @@ export default function LogsScreen() {
   return <LogsView onForbidden={() => setForbidden(true)} />;
 }
 
-interface Loaded { entries: LogEntry[]; failed: LogsResponse["failed"]; key: string; at: number }
+type Loaded = Stamped<{ entries: LogEntry[]; failed: LogsResponse["failed"]; key: string }>;
 
 /**
  * Сам лог: фильтры, опрос, таблица. Без serviceId — сводный экран «Логи». С serviceId — лог одного
@@ -94,7 +94,7 @@ export function LogsView({ onForbidden, serviceId }: { onForbidden: () => void; 
   // Единственный опрос — usePoll (контракт ошибок в poll.ts). Пока данных нет, сбой
   // рисуем сами и не пробрасываем; когда они есть — бросаем, тост покажет usePoll.
   const refresh = usePoll(
-    async () => {
+    async manual => {
       try {
         let res: LogsResponse;
         let k: string;
@@ -102,10 +102,10 @@ export function LogsView({ onForbidden, serviceId }: { onForbidden: () => void; 
         do {
           k = keyRef.current;
           const params = logParams(queryRef.current, LIMIT);
-          res = await api<LogsResponse>(`/api/logs?${params}`);
+          res = await api<LogsResponse>(`/api/logs?${params}`, freshInit(manual));
         } while (k !== keyRef.current);
         if (!Array.isArray(res?.entries)) throw new Error("неожиданный ответ /api/logs");
-        setData({ entries: res.entries, failed: Array.isArray(res.failed) ? res.failed : [], key: k, at: Date.now() });
+        setData({ entries: res.entries, failed: Array.isArray(res.failed) ? res.failed : [], key: k, at: dataAt(res) });
         setLoadError(null);
         loaded.current = true;
       } catch (e) {
@@ -223,7 +223,7 @@ export function LogsView({ onForbidden, serviceId }: { onForbidden: () => void; 
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         {!serviceId && <h1 className="m-0 text-2xl font-semibold text-accent-text">Логи</h1>}
         {!serviceId && <span className="text-xs text-ink-dim">все сервисы и Админка в одном списке, новые сверху</span>}
-        {data && <span className="ml-auto text-xs text-ink-dim" title="Когда список получен в последний раз">Обновлено: {formatDateTime(data.at)}</span>}
+        {data && <span className="ml-auto text-xs text-ink-dim" title="Данные не новее этого времени: так давно взяты самые старые из ответов сервисов (ответ мог прийти из кэша Админки, он живёт 10 с)">Обновлено: {formatDateTime(data.at)}</span>}
       </div>
 
       {failed.length > 0 && (

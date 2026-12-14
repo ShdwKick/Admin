@@ -5,7 +5,7 @@
  * всех сервисов (/api/moderation).
  */
 const { json, readJsonBody } = require("../http");
-const { QUEUE_TYPES, buildQueues } = require("../aggregate");
+const { QUEUE_TYPES, buildQueues, oldestAt } = require("../aggregate");
 const { UpstreamError } = require("../services");
 
 /**
@@ -14,15 +14,17 @@ const { UpstreamError } = require("../services");
  * всех), это не отказ: источник помечается missing и в failed не попадает.
  * Остальные ошибки (сеть, 403, таймаут) остаются внутри источника.
  * Слияние — buildQueues в aggregate.js.
- * @returns {Promise<Array<{serviceId: string, type: string, data?: any, error?: string, missing?: boolean}>>}
+ * fetchedAt — когда очередь взята у сервиса (из кэша — когда туда положена).
+ * @returns {Promise<Array<{serviceId: string, type: string, data?: any, fetchedAt?: number, error?: string, missing?: boolean}>>}
  */
 function fetchModerationSources(ctx) {
-  const { services: serviceList, callService } = ctx;
+  const { services: serviceList, callServiceAged } = ctx;
   const jobs = [];
   for (const s of serviceList) for (const type of QUEUE_TYPES) jobs.push([s, type]);
   return Promise.all(jobs.map(async ([s, type]) => {
     try {
-      return { serviceId: s.id, type, data: await callService(s, `/internal/moderation/${type}`) };
+      const { data, fetchedAt } = await callServiceAged(s, `/internal/moderation/${type}`);
+      return { serviceId: s.id, type, data, fetchedAt };
     } catch (e) {
       // Решение — по полю status ошибки (UpstreamError), не по тексту сообщения.
       if (e.status === 404) return { serviceId: s.id, type, missing: true };
@@ -37,7 +39,9 @@ async function handle(req, res, ctx) {
 
   // Сводка: очереди всех сервисов, у которых они есть. Отказ одного — в failed, ответ 200.
   if (p === "/api/moderation" && method === "GET") {
-    return json(res, 200, buildQueues(await fetchModerationSources(ctx)));
+    const sources = await fetchModerationSources(ctx);
+    // dataAt — самый старый fetchedAt среди ответивших: «данные не новее чем» (см. oldestAt).
+    return json(res, 200, { ...buildQueues(sources), dataAt: oldestAt(sources.map(s => s.fetchedAt)) });
   }
 
   // Модерация загруженных пользователями фото (см. Puzzle server.js

@@ -6,11 +6,11 @@ import { usePulse } from "../../components/Shell";
 import { StatTile } from "../../components/StatTile";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
-import { AuthRequiredError, ForbiddenError, HttpError, api, errorMessage } from "../../lib/api";
+import { AuthRequiredError, ForbiddenError, HttpError, api, dataAt, errorMessage, freshInit } from "../../lib/api";
 import { formatDateTime, formatNumber } from "../../lib/format";
 import { usePoll } from "../../lib/poll";
 import { cn } from "../../lib/utils";
-import type { LoadState, ServiceStatsResponse } from "../../lib/types";
+import type { LoadState, ServiceStatsResponse, Stamped } from "../../lib/types";
 import { TOOL_VIEW } from "./registry";
 import { svcPath } from "./shared";
 import { TOOL_LABEL, isToolId, toolsOf, type ToolId } from "./tools";
@@ -40,7 +40,7 @@ export default function ServiceScreen() {
   return <ServicePage key={id} id={id} tool={tool} />;
 }
 
-type Stats = LoadState<{ data: ServiceStatsResponse; at: number }>;
+type Stats = LoadState<Stamped<{ data: ServiceStatsResponse }>>;
 
 function ServicePage({ id, tool }: { id: string; tool: string | undefined }) {
   const { pulse, onForbidden } = usePulse();
@@ -53,12 +53,12 @@ function ServicePage({ id, tool }: { id: string; tool: string | undefined }) {
   // Единственный источник запросов — usePoll (контракт ошибок в poll.ts); таймера нет, обновление — кнопкой.
   // Лежащий сервис — НЕ ошибка запроса: он приходит как ok:false в ответе 200 и рисуется отдельно.
   const refresh = usePoll(
-    async () => {
+    async manual => {
       if (!service) return; // сервиса нет в пульсе — спрашивать нечего
       try {
-        const data = await api<ServiceStatsResponse>(svcPath(id, "stats"));
+        const data = await api<ServiceStatsResponse>(svcPath(id, "stats"), freshInit(manual));
         if (data === null || typeof data !== "object" || typeof data.ok !== "boolean") throw new Error("неожиданный ответ /stats");
-        setStats({ kind: "ok", data, at: Date.now() });
+        setStats({ kind: "ok", data, at: dataAt(data) });
         loaded.current = true;
       } catch (e) {
         if (e instanceof AuthRequiredError) throw e;
@@ -105,7 +105,7 @@ function ServicePage({ id, tool }: { id: string; tool: string | undefined }) {
         </h1>
         <Badge variant={up ? "neutral" : "danger"}>{up ? "отвечает" : "не отвечает"}</Badge>
         <span className="ml-auto flex items-center gap-2">
-          {stats.kind === "ok" && <span className="text-xs text-ink-dim" title="Когда статистика получена в последний раз">Обновлено: {formatDateTime(stats.at)}</span>}
+          {stats.kind === "ok" && <span className="text-xs text-ink-dim" title="Данные не новее этого времени: так давно они взяты у сервиса (ответ мог прийти из кэша Админки, он живёт 10 с)">Обновлено: {formatDateTime(stats.at)}</span>}
           <Button size="sm" variant="ghost" onClick={() => void onRefresh()} disabled={refreshing}>{refreshing ? "Обновляю…" : "Обновить"}</Button>
         </span>
       </div>

@@ -1,7 +1,7 @@
 "use strict";
 /** Логи: одного сервиса (/api/services/:id/logs) и сводные по всем + свой лог админки (/api/logs). */
 const { json } = require("../http");
-const { mergeLogs } = require("../aggregate");
+const { mergeLogs, oldestAt } = require("../aggregate");
 
 // Сколько записей сервис отдаёт максимум: он хранит последние 1000 (см. aggregate.js).
 const SERVICE_LOG_CAP = 1000;
@@ -16,10 +16,11 @@ const ADMIN_ID = "admin"; // serviceId собственного лога; сер
  * ids — какие сервисы опрашивать (null — все; "admin" — собственный лог).
  * ctx берём как есть (services, callService, recent), поэтому из других
  * роутов (пульс) зовётся с тем же ctx.
- * @returns {Promise<Array<{serviceId: string, logs?: any, error?: string}>>}
+ * fetchedAt — когда эти логи взяты у сервиса (из кэша — когда туда положены); у собственного лога и отказа его нет.
+ * @returns {Promise<Array<{serviceId: string, logs?: any, error?: string, fetchedAt?: number}>>}
  */
 async function fetchLogSources(ctx, { since, limit, ids = null } = {}) {
-  const { services: serviceList, callService, recent } = ctx;
+  const { services: serviceList, callServiceAged, recent } = ctx;
   const qs = new URLSearchParams();
   if (since) qs.set("since", String(since));
   if (limit !== undefined) qs.set("limit", String(limit));
@@ -28,8 +29,8 @@ async function fetchLogSources(ctx, { since, limit, ids = null } = {}) {
 
   const sources = await Promise.all(serviceList.filter(s => want(s.id) && s.id !== ADMIN_ID).map(async s => {
     try {
-      const data = await callService(s, "/internal/logs" + query);
-      return { serviceId: s.id, logs: data && data.logs };
+      const { data, fetchedAt } = await callServiceAged(s, "/internal/logs" + query);
+      return { serviceId: s.id, logs: data && data.logs, fetchedAt };
     } catch (e) {
       return { serviceId: s.id, error: e.message };
     }
@@ -74,7 +75,8 @@ async function handle(req, res, ctx) {
     // отбора могло бы остаться меньше записей, чем есть на самом деле.
     const fetchLimit = level ? SERVICE_LOG_CAP : limit;
     const sources = await fetchLogSources(ctx, { since, limit: fetchLimit, ids });
-    return json(res, 200, mergeLogs(sources, { since, limit, level }));
+    // dataAt — самый старый fetchedAt среди ответивших: «данные не новее чем» (см. oldestAt).
+    return json(res, 200, { ...mergeLogs(sources, { since, limit, level }), dataAt: oldestAt(sources.map(s => s.fetchedAt)) });
   }
 
   const logsMatch = p.match(/^\/api\/services\/([\w-]+)\/logs$/);

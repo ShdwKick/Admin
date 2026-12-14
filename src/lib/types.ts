@@ -38,6 +38,8 @@ export interface LogFailure {
 export interface LogsResponse {
   entries: LogEntry[];
   failed: LogFailure[];
+  /** Самый старый из моментов, когда взяты логи сервисов: «данные не новее чем» (см. dataAt() в lib/api). */
+  dataAt?: number;
 }
 
 /** Сервис в ответе /api/pulse. id — строка из SERVICES_JSON: сужать через isServiceId, а не приводить типом. */
@@ -97,6 +99,8 @@ export interface Pulse {
   feed: FeedEntry[];
   health: HealthState;
   failed: PulseFailure[];
+  /** Самый старый из моментов, когда взяты статистика, логи и очереди: «данные не новее чем». */
+  dataAt?: number;
 }
 
 /** Аккаунт из GET /api/users (Auth /internal/users). Время — мс; null — «никогда». */
@@ -171,6 +175,8 @@ export interface ModerationFailure {
 export interface ModerationResponse {
   queues: ModerationQueue[];
   failed: ModerationFailure[];
+  /** Самый старый из моментов, когда взяты очереди сервисов: «данные не новее чем». */
+  dataAt?: number;
 }
 
 // ───────────────────────── Страница сервиса ─────────────────────────
@@ -181,8 +187,8 @@ export interface ModerationResponse {
  * берётся из пульса (PulseService.baseUrl приходит всегда).
  */
 export type ServiceStatsResponse =
-  | { id: string; name: string; ok: true; baseUrl: string; stats: Record<string, unknown> }
-  | { id: string; name: string; ok: false; error: string };
+  | { id: string; name: string; ok: true; baseUrl: string; stats: Record<string, unknown>; dataAt?: number }
+  | { id: string; name: string; ok: false; error: string; dataAt?: number };
 
 /**
  * Комната из GET /api/services/:id/rooms ({ rooms: Room[] }) — ответ сервиса как есть, формы у нас
@@ -207,6 +213,13 @@ export interface RoomDetail {
   sessions?: { imageUrl?: unknown; title?: unknown; piecesPlaced?: unknown; piecesTotal?: unknown; completedAt?: unknown; startedAt?: unknown }[];
   addedPuzzles?: { imageUrl?: unknown; title?: unknown; addedAt?: unknown }[];
 }
+
+/**
+ * Данные с подписью «Обновлено»: at — мс, когда они взяты у сервиса, а не когда мы их запросили
+ * (ответ несёт это в dataAt, читать через dataAt() из lib/api). Поле живёт только здесь: экран с кнопкой
+ * «Обновить» оборачивает свои данные в Stamped<…>, и подпись берёт at.
+ */
+export type Stamped<T extends object> = T & { at: number };
 
 /** Вариант «сервис этого не умеет» (404/501 на необязательный раздел): подставляют вторым параметром LoadState только экраны, у которых он есть. */
 export type Unsupported = { kind: "unsupported" };

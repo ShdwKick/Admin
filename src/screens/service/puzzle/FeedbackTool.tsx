@@ -4,8 +4,8 @@ import { EmptyState } from "../../../components/EmptyState";
 import { usePulse } from "../../../components/Shell";
 import { ToolHead } from "../../../components/ToolHead";
 import { Button } from "../../../components/ui/button";
-import { AuthRequiredError, ForbiddenError, HttpError, api, errorMessage } from "../../../lib/api";
-import type { LoadState, Unsupported } from "../../../lib/types";
+import { AuthRequiredError, ForbiddenError, HttpError, api, dataAt, errorMessage, freshInit } from "../../../lib/api";
+import type { LoadState, Stamped, Unsupported } from "../../../lib/types";
 import { formatDateTime, ms, num, obj, plural, str } from "../../../lib/format";
 import { usePoll } from "../../../lib/poll";
 import { svcPath } from "../shared";
@@ -79,7 +79,7 @@ function toRows(items: unknown[]): FeedbackRow[] {
   });
 }
 
-type View = LoadState<{ rows: FeedbackRow[]; at: number }, Unsupported>;
+type View = LoadState<Stamped<{ rows: FeedbackRow[] }>, Unsupported>;
 
 // Сортировка есть у оценки, источника, автора и даты: у них значение сравнимо. У сообщения, контакта и адреса
 // страницы — свободный текст, порядок по нему ничего не говорит, поэтому там её нет намеренно.
@@ -119,11 +119,11 @@ export default function FeedbackTool({ service }: ToolProps) {
   const loaded = useRef(false);
 
   const refresh = usePoll(
-    async () => {
+    async manual => {
       try {
-        const res = await api<{ feedback?: unknown }>(svcPath(service.id, "feedback"));
+        const res = await api<{ feedback?: unknown }>(svcPath(service.id, "feedback"), freshInit(manual));
         if (res?.feedback != null && !Array.isArray(res.feedback)) throw new Error("неожиданный ответ сервиса: feedback не список");
-        setView({ kind: "ok", rows: toRows((res?.feedback as unknown[] | undefined) ?? []), at: Date.now() });
+        setView({ kind: "ok", rows: toRows((res?.feedback as unknown[] | undefined) ?? []), at: dataAt(res) });
         loaded.current = true;
       } catch (e) {
         if (e instanceof AuthRequiredError) throw e;
@@ -165,7 +165,7 @@ export default function FeedbackTool({ service }: ToolProps) {
       <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
         <ToolHead title="Обратная связь">Обращения из формы в футере и оценки из виджета. Только просмотр.</ToolHead>
         <span className="ml-auto flex items-center gap-2">
-          <span className="text-xs text-ink-dim" title="Когда список получен в последний раз">Обновлено: {formatDateTime(view.at)}</span>
+          <span className="text-xs text-ink-dim" title="Данные не новее этого времени: так давно они взяты у сервиса (ответ мог прийти из кэша Админки, он живёт 10 с)">Обновлено: {formatDateTime(view.at)}</span>
           <Button size="sm" variant="ghost" onClick={() => void onRefresh()} disabled={refreshing}>{refreshing ? "Обновляю…" : "Обновить"}</Button>
         </span>
       </div>

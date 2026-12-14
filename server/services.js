@@ -32,6 +32,10 @@ function getAuthService() {
 // вызов мог сбросить все записи одного сервиса разом. Кэшируются только успешные
 // ответы: ошибка не должна «залипать» на 10 секунд.
 const CACHE_TTL_MS = 10 * 1000;
+// Нижний порог для fresh: запись моложе этого отдаётся из кэша, даже если человек просит свежее.
+// Зажатый Enter на «Обновить» иначе стал бы веером запросов к чужим сервисам. Порог читается из
+// самой записи (fetchedAt), отдельного учёта нажатий нет.
+const FRESH_MIN_AGE_MS = 2 * 1000;
 const cache = new Map();
 // Поколение кэша сервиса: растёт при каждом сбросе. GET, начатый до мутации и
 // закончившийся после неё, принёс уже устаревший ответ — в кэш его не кладём.
@@ -44,13 +48,14 @@ function cacheGet(service, urlPath) {
   if (hit.expiresAt <= Date.now()) { entries.delete(urlPath); return undefined; }
   return hit;
 }
-function cacheSet(service, urlPath, data) {
+function cacheSet(service, urlPath, data, now) {
   let entries = cache.get(service.id);
   if (!entries) { entries = new Map(); cache.set(service.id, entries); }
-  const now = Date.now();
   // Ключи разные (query у logs меняется) — без подчистки протухшие копились бы вечно.
   for (const [k, v] of entries) if (v.expiresAt <= now) entries.delete(k);
-  entries.set(urlPath, { data, expiresAt: now + CACHE_TTL_MS });
+  // fetchedAt — когда данные взяты у сервиса (момент получения ответа); expiresAt — когда запись протухнет.
+  // Возраст данных для подписи «Обновлено» берётся из fetchedAt, а не из времени запроса к нам.
+  entries.set(urlPath, { data, fetchedAt: now, expiresAt: now + CACHE_TTL_MS });
 }
 function cacheDrop(service) {
   cache.delete(service.id);
@@ -64,24 +69,41 @@ function cacheDrop(service) {
  *
  * GET отвечает из кэша на 10 секунд; любой другой метод по этому сервису
  * сбрасывает все его записи (в том числе когда сам вызов упал — он мог
- * успеть что-то изменить). cache: false — явный обход чтения из кэша для
- * вызовов, которые наблюдают реальность, а не обслуживают экран (health-check
- * и снимок метрик); свежий ответ при этом всё равно кладётся в кэш.
+ * успеть что-то изменить). Два способа обойти чтение из кэша — оба для вызовов,
+ * которые наблюдают реальность, а не обслуживают экран; свежий ответ при этом
+ * всё равно кладётся в кэш:
+ *  - cache: false — безусловно. Для внутренних вызовов: health-check, снимок
+ *    метрик, прогресс скана. Они не от человека, порога у них нет.
+ *  - fresh: true — «человек нажал Обновить» (server.js ставит его на весь запрос с
+ *    заголовком Cache-Control: no-cache). Обходит кэш, КРОМЕ записи моложе
+ *    FRESH_MIN_AGE_MS: её отдаём как есть, иначе кнопка стала бы рычагом на чужие сервисы.
+ *
+ * callService отдаёт только данные. Кому нужен ещё и возраст (экраны с подписью
+ * «Обновлено») — callServiceAged: { data, fetchedAt }, fetchedAt — мс, когда данные
+ * взяты у сервиса (для записи из кэша — когда её туда положили, а не «сейчас»).
+ * Роутам, которым возраст не нужен, ничего менять не пришлось.
  */
-async function callService(service, urlPath, { method = "GET", body, timeout = 5000, cache: useCache = true } = {}) {
+async function callServiceAged(service, urlPath, { method = "GET", body, timeout = 5000, cache: useCache = true, fresh = false } = {}) {
   if (method !== "GET") {
-    try { return await fetchService(service, urlPath, { method, body, timeout }); }
+    try { return { data: await fetchService(service, urlPath, { method, body, timeout }), fetchedAt: Date.now() }; }
     finally { cacheDrop(service); }
   }
-  const hit = useCache ? cacheGet(service, urlPath) : undefined;
+  let hit = useCache ? cacheGet(service, urlPath) : undefined;
+  if (hit && fresh && Date.now() - hit.fetchedAt >= FRESH_MIN_AGE_MS) hit = undefined;
   // Копия, а не сам объект из кэша: иначе мутация ответа (сортировка, дописывание)
   // в одном обработчике отравляла бы кэш всем остальным на 10 секунд, и кэш менял бы
   // поведение — без него каждый вызов получал свежий объект.
-  if (hit) return structuredClone(hit.data);
+  if (hit) return { data: structuredClone(hit.data), fetchedAt: hit.fetchedAt };
   const gen = generation.get(service.id) || 0;
   const data = await fetchService(service, urlPath, { method, body, timeout });
-  if ((generation.get(service.id) || 0) === gen) cacheSet(service, urlPath, structuredClone(data));
-  return data;
+  const fetchedAt = Date.now();
+  if ((generation.get(service.id) || 0) === gen) cacheSet(service, urlPath, structuredClone(data), fetchedAt);
+  return { data, fetchedAt };
+}
+
+/** Только данные: см. callServiceAged про опции и про возраст. */
+async function callService(service, urlPath, opts) {
+  return (await callServiceAged(service, urlPath, opts)).data;
 }
 
 /**
@@ -156,18 +178,29 @@ async function relayModerationNotification(service, data) {
 }
 
 /** Общее для /api/overview (все сервисы разом) и /api/services/:id/stats (один). */
-async function fetchServiceStats(service, { cache } = {}) {
+async function fetchServiceStats(service, { cache, fresh } = {}) {
   try {
-    const stats = await callService(service, "/internal/stats", { cache });
+    const { data: stats, fetchedAt } = await callServiceAged(service, "/internal/stats", { cache, fresh });
     // baseUrl уходит фронту не просто справочно: он публичный домен сервиса
     // и так, а вкладкам «Библиотека»/«Модерация» у Puzzle нужен, чтобы
     // достроить абсолютный <img src> — свои /uploads/* сервис отдаёт по
     // относительному пути, а картинка рисуется на странице Admin, у него
     // другой origin (см. imageSrc в src/screens/moderation/items.ts — её зовут RoomDialog, PuzzleTable, PuzzleEditDialog и экран «Модерация»).
-    return { id: service.id, name: service.name, ok: true, baseUrl: service.baseUrl, stats };
+    return { id: service.id, name: service.name, ok: true, baseUrl: service.baseUrl, stats, fetchedAt };
   } catch (e) {
     return { id: service.id, name: service.name, ok: false, error: e.message };
   }
 }
 
-module.exports = { UpstreamError, getServices, getAuthService, callService, fetchServiceStats, relayModerationNotification, ADMIN_INTERNAL_KEY };
+/**
+ * Те же вызовы для запроса, пришедшего с Cache-Control: no-cache (нажатие «Обновить»): каждый GET идёт
+ * с fresh: true. Роуты берут их из ctx на месте обычных и ничего про заголовок не знают; server.js
+ * подставляет их одним местом. Опции конкретного вызова поверх: cache: false по-прежнему обходит кэш без порога.
+ */
+const freshCalls = {
+  callService: (service, urlPath, opts) => callService(service, urlPath, { fresh: true, ...opts }),
+  callServiceAged: (service, urlPath, opts) => callServiceAged(service, urlPath, { fresh: true, ...opts }),
+  fetchServiceStats: (service, opts) => fetchServiceStats(service, { fresh: true, ...opts }),
+};
+
+module.exports = { UpstreamError, getServices, getAuthService, callService, callServiceAged, freshCalls, fetchServiceStats, relayModerationNotification, ADMIN_INTERNAL_KEY };

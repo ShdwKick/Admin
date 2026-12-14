@@ -3,8 +3,8 @@ import { EmptyState } from "../../../components/EmptyState";
 import { usePulse } from "../../../components/Shell";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
-import { AuthRequiredError, ForbiddenError, HttpError, api, errorMessage } from "../../../lib/api";
-import type { LoadState } from "../../../lib/types";
+import { AuthRequiredError, ForbiddenError, HttpError, api, dataAt, errorMessage, freshInit } from "../../../lib/api";
+import type { LoadState, Stamped } from "../../../lib/types";
 import { formatDateTime, ms, num, obj } from "../../../lib/format";
 import { usePoll } from "../../../lib/poll";
 import type { ToolProps } from "../tools";
@@ -47,7 +47,7 @@ function toKey(raw: unknown, i: number): KeyRow {
   return { index: num(k.index) ?? i, calls, cap, exhausted, live, liveError: typeof k.liveError === "string" ? k.liveError : "" };
 }
 
-type View = LoadState<{ enabled: boolean; keys: KeyRow[]; at: number }>;
+type View = LoadState<Stamped<{ enabled: boolean; keys: KeyRow[] }>>;
 
 /** Расход квоты по каждому ключу poiskkino.dev. Один запрос при заходе и кнопка «Обновить», таймера нет. */
 export default function PoiskkinoKeys({ service }: ToolProps) {
@@ -57,11 +57,12 @@ export default function PoiskkinoKeys({ service }: ToolProps) {
   const loaded = useRef(false);
 
   const refresh = usePoll(
-    async () => {
+    async manual => {
       try {
-        const r = obj(await api<unknown>(svcPath(service.id, "poiskkino/keys")));
+        const res = await api<unknown>(svcPath(service.id, "poiskkino/keys"), freshInit(manual));
+        const r = obj(res);
         const keys = Array.isArray(r.keys) ? r.keys.map(toKey) : [];
-        setView({ kind: "ok", enabled: r.enabled === true, keys, at: Date.now() });
+        setView({ kind: "ok", enabled: r.enabled === true, keys, at: dataAt(res) });
         loaded.current = true;
       } catch (e) {
         if (e instanceof AuthRequiredError) throw e;
@@ -117,7 +118,7 @@ export default function PoiskkinoKeys({ service }: ToolProps) {
       )}
       <div className="flex flex-wrap items-center gap-3">
         <Button onClick={() => void onRefresh()} disabled={refreshing}>{refreshing ? "Обновляю…" : "Обновить"}</Button>
-        <span className="text-xs text-ink-dim" title="Когда данные получены в последний раз">Обновлено: {formatDateTime(view.at)}</span>
+        <span className="text-xs text-ink-dim" title="Данные не новее этого времени: так давно они взяты у сервиса (ответ мог прийти из кэша Админки, он живёт 10 с)">Обновлено: {formatDateTime(view.at)}</span>
       </div>
     </div>
   );

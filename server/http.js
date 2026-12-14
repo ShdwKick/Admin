@@ -22,6 +22,13 @@ function json(res, code, obj) {
   res.end(JSON.stringify(obj));
   return true;
 }
+/**
+ * Ответ сервиса как есть + dataAt (мс, когда данные взяты у сервиса): им подписывается «Обновлено» на экране.
+ * Только для объекта: у null или массива поля не бывает, их отдаём без изменений (экран тогда берёт время сам).
+ */
+function withDataAt(data, dataAt) {
+  return data && typeof data === "object" && !Array.isArray(data) ? { ...data, dataAt } : data;
+}
 /** Тело больше предела. Роут отвечает 413 {error:"too_large"}; не пойманная роутом, она доходит до общего catch в server.js. */
 class BodyTooLargeError extends Error {
   constructor(limit) {
@@ -87,4 +94,4 @@ function serveBundle(res, pathname) {
   return sendFile(res, file, "public, max-age=31536000, immutable");
 }
 
-module.exports = { json, BodyTooLargeError, readBody, readJsonBody, serveApp, serveStatic, serveBundle };
+module.exports = { json, withDataAt, BodyTooLargeError, readBody, readJsonBody, serveApp, serveStatic, serveBundle };

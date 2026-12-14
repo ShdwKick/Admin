@@ -51,9 +51,21 @@ interface PollOptions {
  * refresh() идёт через ту же защиту от наслоения, что и тик: пока предыдущий
  * вызов fn не кончился, новый не стартует, а refresh() ждёт уже летящий. Не
  * звать fn напрямую — наслоение защита не поймает.
+ *
+ * ── Что fn узнаёт про вызов ──
+ * fn получает manual: true, если вызов начат refresh() — любым, не только кнопкой: экран зовёт его же
+ * после действия, при смене фильтра и (Логи, Метрики) на первую загрузку; всё это «человек хочет видеть
+ * как сейчас». false — если вызов начал сам usePoll: таймер, возврат на вкладку, `immediate`. Экран передаёт признак в запрос: `api(path, freshInit(manual))` — при
+ * manual сервер читает сервисы в обход своего десятисекундного кэша (кроме записей моложе 2 с, это порог
+ * от зажатой кнопки), а автоматический тик кэшем пользуется. Экран, которому признак не нужен, его
+ * просто не объявляет.
+ * Принимаемый случай: если refresh() присоединился к уже летящему вызову, fn не вызывается второй раз —
+ * ни второго запроса, ни своего manual: данные придут из того вызова, то есть при автоматическом тике
+ * они могут быть из кэша. Подпись «Обновлено» при этом остаётся правдой (она берёт возраст данных из
+ * ответа, а не время нажатия), просто человек получил не самое свежее.
  */
 export function usePoll(
-  fn: () => Promise<void> | void,
+  fn: (manual: boolean) => Promise<void> | void,
   intervalMs: number,
   { immediate = true, auto = true }: PollOptions = {},
 ): () => Promise<boolean> {
@@ -77,9 +89,9 @@ export function usePoll(
     let timer: ReturnType<typeof setInterval> | undefined;
     let stopped = false;
 
-    const run = async (): Promise<boolean> => {
+    const run = async (manual: boolean): Promise<boolean> => {
       try {
-        await fnRef.current();
+        await fnRef.current(manual);
         failingRef.current = false;
         return true;
       } catch (e) {
@@ -106,7 +118,7 @@ export function usePoll(
         return inflightRef.current;
       }
       manualJoinedRef.current = manual;
-      const p: Promise<boolean> = run().finally(() => {
+      const p: Promise<boolean> = run(manual).finally(() => {
         if (inflightRef.current === p) inflightRef.current = null;
         manualJoinedRef.current = false;
       });

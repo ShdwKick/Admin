@@ -3,7 +3,7 @@ import { Outlet } from "react-router-dom";
 import { CommandPalette, usePaletteHotkey } from "./CommandPalette";
 import { Sidebar } from "./Sidebar";
 import { ForbiddenGate } from "../screens/Gate";
-import { ForbiddenError, api } from "../lib/api";
+import { ForbiddenError, api, dataAt, freshInit } from "../lib/api";
 import { usePoll } from "../lib/poll";
 import type { HealthState, Pulse } from "../lib/types";
 
@@ -11,7 +11,7 @@ const REFRESH_MS = 30_000;
 
 interface PulseContextValue {
   pulse: Pulse;
-  /** Когда пульс получен в последний раз (мс): при сбое фонового обновления на экране остаются прошлые данные. */
+  /** Возраст данных пульса (мс): самый старый из моментов, когда взяты статистика, логи и очереди, — «не новее чем» (при ответе из кэша это раньше, чем пульс запрошен). При сбое фонового обновления на экране остаются прошлые данные. */
   updatedAt: number;
   /** Обновить сейчас. Не отклоняется: true — получилось, false — нет (тост уже показан usePoll). */
   refresh: () => Promise<boolean>;
@@ -62,7 +62,7 @@ function LiveShell({ initial, onForbidden }: { initial: Pulse; onForbidden: () =
   const [pulse, setPulse] = useState(initial);
   const [paletteOpen, setPaletteOpen] = useState(false);
   usePaletteHotkey(paletteOpen, setPaletteOpen);
-  const [updatedAt, setUpdatedAt] = useState(() => Date.now());
+  const [updatedAt, setUpdatedAt] = useState(() => dataAt(initial));
   // Сколько раз health подставлялся ответом на действие (setHealth). Пульс, начатый
   // ДО такой подстановки, содержит более старый health, чем ответ POST, и не должен
   // его затирать: иначе баннер на время (до 30 с) откатывается к тому, что человек
@@ -76,11 +76,11 @@ function LiveShell({ initial, onForbidden }: { initial: Pulse; onForbidden: () =
 
   // Первый пульс App уже получил (он же была проверкой claim admin).
   const refresh = usePoll(
-    async () => {
+    async manual => {
       try {
         const startedAt = healthEpoch.current;
         const startedPending = pendingEpoch.current;
-        const next = await api<Pulse>("/api/pulse");
+        const next = await api<Pulse>("/api/pulse", freshInit(manual));
         // Остальное (сервисы, счётчики, лента) из такого пульса годится; чужой health — нет.
         const healthStale = healthEpoch.current !== startedAt;
         const countStale = pendingEpoch.current !== startedPending;
@@ -91,7 +91,7 @@ function LiveShell({ initial, onForbidden }: { initial: Pulse; onForbidden: () =
           if (countStale) out = { ...out, totals: { ...out.totals, pendingModeration: p.totals.pendingModeration } };
           return out;
         });
-        setUpdatedAt(Date.now());
+        setUpdatedAt(dataAt(next));
       } catch (e) {
         if (e instanceof ForbiddenError) return onForbidden();
         throw e;

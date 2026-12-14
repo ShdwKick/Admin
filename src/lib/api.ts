@@ -78,6 +78,25 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 /**
+ * Init для GET, который человек запросил сам (usePoll передаёт fn признак manual): заголовок
+ * Cache-Control: no-cache говорит серверу «читай сервисы заново, кэш на 10 с не годится» (server.js
+ * переводит его в fresh для callService; записи моложе 2 с всё равно отдаются из кэша — это порог от
+ * зажатой кнопки). Заголовок, а не параметр адреса: параметр менял бы ключ кэша браузера и светился бы в логах.
+ * Автоматический тик (manual: false) получает undefined, то есть запрос как обычно.
+ */
+export const freshInit = (manual: boolean): RequestInit | undefined => (manual ? { headers: { "Cache-Control": "no-cache" } } : undefined);
+
+/**
+ * Когда данные в ответе взяты у сервиса (мс) — для подписи «Обновлено». Берётся из поля dataAt, которое
+ * кладёт сервер; нет поля (ответ не объект, поле не число) — время сейчас: лучше показать время ответа,
+ * чем ничего, и в этом единственном случае подпись снова значит «когда получено».
+ */
+export function dataAt(res: unknown): number {
+  const v = res !== null && typeof res === "object" ? (res as { dataAt?: unknown }).dataAt : undefined;
+  return typeof v === "number" && Number.isFinite(v) ? v : Date.now();
+}
+
+/**
  * Запрос с JSON-телом: метод, Content-Type и сериализация собираются здесь и больше нигде. Запрос без
  * тела этой обвязки не получает — его пишут `{ method }` напрямую.
  *
