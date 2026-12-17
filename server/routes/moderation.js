@@ -6,12 +6,14 @@
  */
 const { json, readJsonBody } = require("../http");
 const { QUEUE_TYPES, buildQueues, oldestAt } = require("../aggregate");
-const { UpstreamError } = require("../services");
+const { isMissingHandle } = require("../services");
 
 /**
  * Веер по очередям модерации: каждый сервис × каждый из трёх типов, всё
- * параллельно. 404 — сервис такой очереди не ведёт (модерация есть не у
- * всех), это не отказ: источник помечается missing и в failed не попадает.
+ * параллельно. «Сервис такой очереди не ведёт» (модерация есть не у всех) —
+ * не отказ: источник помечается missing и в failed не попадает. Решает это
+ * isMissingHandle, а не статус 404 напрямую: сервис без модерации чаще
+ * отвечает не 404, а своей страницей с 200 (см. services.js).
  * Остальные ошибки (сеть, 403, таймаут) остаются внутри источника.
  * Слияние — buildQueues в aggregate.js.
  * fetchedAt — когда очередь взята у сервиса (из кэша — когда туда положена).
@@ -26,8 +28,8 @@ function fetchModerationSources(ctx) {
       const { data, fetchedAt } = await callServiceAged(s, `/internal/moderation/${type}`);
       return { serviceId: s.id, type, data, fetchedAt };
     } catch (e) {
-      // Решение — по полю status ошибки (UpstreamError), не по тексту сообщения.
-      if (e.status === 404) return { serviceId: s.id, type, missing: true };
+      // Решение — по виду ответа (status / не-JSON тело), не по тексту сообщения.
+      if (isMissingHandle(e)) return { serviceId: s.id, type, missing: true };
       return { serviceId: s.id, type, error: e.message };
     }
   }));
@@ -132,15 +134,16 @@ async function handle(req, res, ctx) {
 
   // Модерация пользовательских категорий (см. Puzzle server.js
   // /internal/moderation/categories/*, план «Категории many-to-many») —
-  // тот же паттерн, что у модерации фото выше. 404 сервиса («такой ручки не
-  // веду») — наружу 404 {error:"unsupported"}, остальное 502 (контракт ответов в README).
+  // тот же паттерн, что у модерации фото выше. «Такой ручки не веду» (404 или
+  // страница вместо JSON, см. isMissingHandle) — наружу 404 {error:"unsupported"},
+  // остальное 502 (контракт ответов в README).
   const modCategoriesMatch = p.match(/^\/api\/services\/([\w-]+)\/moderation\/categories$/);
   if (modCategoriesMatch && method === "GET") {
     const service = services.find(s => s.id === modCategoriesMatch[1]);
     if (!service) return json(res, 404, { error: "unknown_service" });
     try { return json(res, 200, await callService(service, "/internal/moderation/categories")); }
     catch (e) {
-      if (e instanceof UpstreamError && e.status === 404) return json(res, 404, { error: "unsupported" });
+      if (isMissingHandle(e)) return json(res, 404, { error: "unsupported" });
       return json(res, 502, { error: "upstream", message: e.message });
     }
   }

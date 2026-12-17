@@ -1,20 +1,21 @@
 "use strict";
 /** Puzzle: комнаты, библиотека картинок, категории, названия, обратная связь. */
 const { json, withDataAt, BodyTooLargeError, readJsonBody } = require("../http");
-const { UpstreamError } = require("../services");
+const { UpstreamError, isMissingHandle } = require("../services");
 
 /**
- * Ответ на сбой «комнатных» ручек. 404 самого сервиса («у меня нет /internal/rooms» или «такой
- * комнаты нет») уходит наружу как 404 {error:"unsupported"}, всё остальное (сервис лежит, таймаут,
- * 500) — прежним 502. Экран различает их по СТАТУСУ, а не по тексту сообщения: первое — «у этого
- * сервиса такого нет» (спокойно), второе — ошибка с «Повторить». Статус берётся из
- * UpstreamError.status; сетевая ошибка и таймаут — обычный Error без статуса, это всегда 502.
+ * Ответ на сбой «комнатных» ручек. «У меня нет /internal/rooms» или «такой комнаты нет» уходит
+ * наружу как 404 {error:"unsupported"}, всё остальное (сервис лежит, таймаут, 500) — прежним 502.
+ * Экран различает их по СТАТУСУ, а не по тексту сообщения: первое — «у этого сервиса такого нет»
+ * (спокойно), второе — ошибка с «Повторить». Первое узнаёт isMissingHandle: сервис говорит об
+ * этом либо 404, либо своей страницей вместо JSON (см. services.js); сетевая ошибка и таймаут —
+ * обычный Error, это всегда 502.
  * У роута два РАЗНЫХ 404: unknown_service (Admin не знает такого сервиса — отдают сами обработчики) и
  * unsupported (сервис не умеет ручку — отсюда). Экран по статусу их не различает; практически первый
  * недостижим: ServiceScreen раньше скажет «Такого сервиса нет» по пульсу.
  */
 function roomsFailure(res, e) {
-  if (e instanceof UpstreamError && e.status === 404) return json(res, 404, { error: "unsupported" });
+  if (isMissingHandle(e)) return json(res, 404, { error: "unsupported" });
   return json(res, 502, { error: "upstream", message: e.message });
 }
 
@@ -23,8 +24,8 @@ async function handle(req, res, ctx) {
   const { path: p, method, admin, services, callService, callServiceAged, logSelf } = ctx;
 
   // Список "комнат" (общих групп с кодом приглашения — trips у Trip, rooms у
-  // Movies, если появится). Не все сервисы это реализуют — тогда сервис
-  // ответит 404 на /internal/rooms, и это уйдёт наружу как 404 (см. roomsFailure).
+  // Movies, если появится). Не все сервисы это реализуют — тогда ответ на
+  // /internal/rooms уйдёт наружу как 404 {error:"unsupported"} (см. roomsFailure).
   const roomsMatch = p.match(/^\/api\/services\/([\w-]+)\/rooms$/);
   if (roomsMatch && method === "GET") {
     const service = services.find(s => s.id === roomsMatch[1]);
@@ -39,8 +40,8 @@ async function handle(req, res, ctx) {
 
   // Подробности одной комнаты (клик по строке на вкладке «Комнаты», см.
   // Admin/src/screens/service/RoomDialog.tsx) — тот же принцип, что у /rooms
-  // выше: не все сервисы это умеют (сейчас только Puzzle), тогда просто
-  // 404 от сервиса уходит наверх как 404 (см. roomsFailure).
+  // выше: не все сервисы это умеют (сейчас только Puzzle), тогда наверх
+  // уходит 404 {error:"unsupported"} (см. roomsFailure).
   const roomDetailMatch = p.match(/^\/api\/services\/([\w-]+)\/rooms\/([\w-]+)$/);
   if (roomDetailMatch && method === "GET") {
     const service = services.find(s => s.id === roomDetailMatch[1]);
@@ -207,7 +208,7 @@ async function handle(req, res, ctx) {
 
   // Обратная связь с футера (см. Puzzle server.js /internal/feedback,
   // правка «Форма обратной связи») — только на чтение, через callService;
-  // 404 сервиса («такой ручки не веду») — наружу 404 {error:"unsupported"}, остальное 502 (roomsFailure).
+  // «Такой ручки не веду» — наружу 404 {error:"unsupported"}, остальное 502 (roomsFailure).
   const feedbackMatch = p.match(/^\/api\/services\/([\w-]+)\/feedback$/);
   if (feedbackMatch && method === "GET") {
     const service = services.find(s => s.id === feedbackMatch[1]);

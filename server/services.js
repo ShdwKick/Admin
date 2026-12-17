@@ -107,16 +107,35 @@ async function callService(service, urlPath, opts) {
 }
 
 /**
- * Ошибка ответа сервиса (не 2xx). Статус — отдельным полем: решения («у сервиса
- * такой ручки нет» при 404) принимаются по нему, а не по тексту сообщения, который
- * можно менять свободно. Сетевые ошибки и таймаут — обычный Error без status.
+ * Ошибка ответа сервиса: либо не 2xx, либо 2xx с телом, которое не JSON. Статус —
+ * отдельным полем: решения («у сервиса такой ручки нет») принимаются по нему, а не по
+ * тексту сообщения, который можно менять свободно. Сетевые ошибки и таймаут — обычный
+ * Error без status. Про notJson — fetchService и isMissingHandle ниже.
  */
 class UpstreamError extends Error {
-  constructor(message, status) {
+  constructor(message, status, { notJson = false } = {}) {
     super(message);
     this.name = "UpstreamError";
     this.status = status;
+    this.notJson = notJson;
   }
+}
+
+/**
+ * «У сервиса нет такой ручки» — одно место, где это решается, потому что говорят об
+ * этом два РАЗНЫХ ответа:
+ *   • 404 — сервис прямо отвечает, что маршрута нет (так делает Auth: страницу SPA он
+ *     отдаёт только по списку своих адресов, остальное — 404);
+ *   • 2xx с телом не-JSON — на неизвестный GET сервис отдал свою страницу (index.html,
+ *     200). Так устроен Movies (ветка «остальное — SPA» в конце обработчика) и, судя по
+ *     ответам, finance и trip: до веток /internal/* запрос не дошёл, под статику не
+ *     подошёл, и его подобрал SPA.
+ * Второй случай раньше молча превращался в null и всплывал у вызывающего как
+ * «ожидалось поле photos (массив), пришло undefined» — девять строк отказов на экране
+ * модерации от трёх сервисов, у которых модерации нет вовсе.
+ */
+function isMissingHandle(e) {
+  return e instanceof UpstreamError && (e.status === 404 || e.notJson);
 }
 
 async function fetchService(service, urlPath, { method, body, timeout }) {
@@ -141,8 +160,8 @@ async function fetchService(service, urlPath, { method, body, timeout }) {
     const reason = e.name === "TimeoutError" ? `нет ответа за ${timeout / 1000} с (таймаут)` : (e.cause && (e.cause.code || e.cause.message)) || e.message;
     throw new Error(`${service.id}: ${reason}`);
   }
-  let data = null;
-  try { data = text ? JSON.parse(text) : null; } catch { /* сервис ответил не JSON-ом */ }
+  let data = null, notJson = false;
+  if (text) { try { data = JSON.parse(text); } catch { notJson = true; } }
   // data.message — человекочитаемая причина (напр. «фильм используется в N
   // комнатах», см. Movies /internal/movies/:id) — без неё код ошибки
   // (data.error) долетал бы до админа голым, а сам текст, ради которого
@@ -151,6 +170,11 @@ async function fetchService(service, urlPath, { method, body, timeout }) {
     const detail = data && data.message ? " — " + data.message : (data && data.error ? " (" + data.error + ")" : "");
     throw new UpstreamError(`${service.id}: HTTP ${res.status}${detail}`, res.status);
   }
+  // 2xx, но тело не JSON: по контракту /internal/* отвечают JSON, значит ручка не
+  // отработала — почти всегда её просто нет и ответил SPA сервиса (см. isMissingHandle).
+  // Пустое тело — не этот случай: так отвечают действия, которым нечего вернуть, и у них
+  // data остаётся null, как было.
+  if (notJson) throw new UpstreamError(`${service.id}: ответ не JSON (HTTP ${res.status})`, res.status, { notJson: true });
   return data;
 }
 
@@ -203,4 +227,4 @@ const freshCalls = {
   fetchServiceStats: (service, opts) => fetchServiceStats(service, { fresh: true, ...opts }),
 };
 
-module.exports = { UpstreamError, getServices, getAuthService, callService, callServiceAged, freshCalls, fetchServiceStats, relayModerationNotification, ADMIN_INTERNAL_KEY };
+module.exports = { UpstreamError, isMissingHandle, getServices, getAuthService, callService, callServiceAged, freshCalls, fetchServiceStats, relayModerationNotification, ADMIN_INTERNAL_KEY };
